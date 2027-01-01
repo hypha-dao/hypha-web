@@ -75,7 +75,7 @@ function SuggestedSpaceCard({
 }
 
 /**
- * Spaces for you: the spaces Home suggests (Hypha Platform, Hypha Energy and
+ * Featured spaces: the spaces Home suggests (Hypha Platform, Hypha Energy and
  * Hypha Flywheel) that the member has not joined, as cards that open the
  * space. SEE ALL goes to Network, where every space can be explored.
  *
@@ -143,6 +143,7 @@ export function HomeSpacesWidgetView({
       title={t('spacesForYou', {
         count: recommendations ? spaces.length : suggested.length,
       })}
+      subtitle={t('spacesSubtitle')}
       seeAllHref={`/${lang}/network`}
     >
       {recommendations ? (

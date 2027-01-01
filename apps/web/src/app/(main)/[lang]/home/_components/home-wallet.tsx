@@ -83,6 +83,7 @@ export function HomeWalletWidget({
       slot={slot}
       icon={SPACE_SECTION_NAV_ICONS.wallet}
       title={t('walletTitle')}
+      subtitle={t('walletSubtitle')}
       seeAllHref={href}
       seeAllLabel={t('walletOpen')}
     >

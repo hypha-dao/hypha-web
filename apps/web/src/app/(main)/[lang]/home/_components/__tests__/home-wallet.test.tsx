@@ -154,6 +154,15 @@ describe('HomeWalletWidget', () => {
     );
   });
 
+  it('has its one-line subtitle under the title', () => {
+    renderWallet();
+    const header = screen.getByRole('heading', { level: 2 }).parentElement!
+      .parentElement!;
+    const lines = header.querySelectorAll('p');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toBe('walletSubtitle');
+  });
+
   it('asks for the wallet of the person it was given, on the slow tier', () => {
     renderWallet();
     expect(lastAsked()).toEqual({

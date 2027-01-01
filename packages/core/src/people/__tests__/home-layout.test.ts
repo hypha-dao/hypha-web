@@ -29,22 +29,32 @@ import {
 
 const DEFAULT_LAYOUT: HomeLayout = {
   order: [
+    'spaces-for-you',
     'waiting-on-you',
     'my-adventures',
     'my-drafts',
     'relevant-signals',
-    'spaces-for-you',
     'my-wallet',
     'calls',
     'across-the-platform',
   ],
-  hidden: [],
+  // Across the platform is there to add in Customize Home, and off by default.
+  hidden: ['across-the-platform'],
   rail: ['my-wallet', 'calls', 'across-the-platform'],
   hiddenMobile: [],
 };
 
+/** What is on by default, in order: all but Across the platform. */
+const DEFAULT_ON = DEFAULT_LAYOUT.order.filter(
+  (key) => key !== 'across-the-platform',
+);
+
+/**
+ * A layout a person saved: the default order and rail with every widget on,
+ * and then what the test says.
+ */
 function layout(overrides: Partial<HomeLayout> = {}): HomeLayout {
-  return { ...defaultHomeLayout(), ...overrides };
+  return { ...defaultHomeLayout(), hidden: [], ...overrides };
 }
 
 describe('widget catalog and defaults', () => {
@@ -61,9 +71,19 @@ describe('widget catalog and defaults', () => {
     ]);
   });
 
-  it('shows every widget by default, with my wallet, calls and the platform in the rail', () => {
+  it('has every widget on by default but Across the platform, with my wallet, calls and the platform in the rail', () => {
     expect(DEFAULT_HOME_ORDER).toEqual(DEFAULT_LAYOUT.order);
-    expect(DEFAULT_HOME_HIDDEN).toEqual([]);
+    // There to add in Customize Home, in the rail when it is turned on.
+    expect(DEFAULT_HOME_HIDDEN).toEqual(['across-the-platform']);
+    expect(visibleHomeWidgets(defaultHomeLayout())).toEqual([
+      'spaces-for-you',
+      'waiting-on-you',
+      'my-adventures',
+      'my-drafts',
+      'relevant-signals',
+      'my-wallet',
+      'calls',
+    ]);
     expect(DEFAULT_HOME_RAIL).toEqual([
       'my-wallet',
       'calls',
@@ -227,13 +247,13 @@ describe('resolveHomeWidgetOrder', () => {
         'my-wallet',
       ]),
     ).toEqual([
+      'spaces-for-you',
       'calls',
       'across-the-platform',
       'relevant-signals',
       'my-drafts',
       'my-adventures',
       'waiting-on-you',
-      'spaces-for-you',
       'my-wallet',
     ]);
   });
@@ -248,13 +268,13 @@ describe('resolveHomeWidgetOrder', () => {
         'across-the-platform',
       ]),
     ).toEqual([
+      'spaces-for-you',
       'calls',
       'my-wallet',
       'waiting-on-you',
       'my-adventures',
       'my-drafts',
       'relevant-signals',
-      'spaces-for-you',
       'across-the-platform',
     ]);
   });
@@ -263,13 +283,13 @@ describe('resolveHomeWidgetOrder', () => {
     expect(
       resolveHomeWidgetOrder(['calls', 'my-wallet', 'my-adventures']),
     ).toEqual([
+      'spaces-for-you',
       'waiting-on-you',
       'calls',
       'my-wallet',
       'my-adventures',
       'my-drafts',
       'relevant-signals',
-      'spaces-for-you',
       'across-the-platform',
     ]);
   });
@@ -284,13 +304,13 @@ describe('resolveHomeWidgetOrder', () => {
         'waiting-on-you',
       ]),
     ).toEqual([
+      'spaces-for-you',
       'relevant-signals',
       'my-wallet',
       'calls',
       'my-adventures',
       'my-drafts',
       'waiting-on-you',
-      'spaces-for-you',
       'across-the-platform',
     ]);
   });
@@ -318,13 +338,13 @@ describe('resolveHomeWidgetOrder', () => {
           'across-the-platform',
         ]),
       ).toEqual([
+        'spaces-for-you',
         'my-wallet',
         'calls',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
         'relevant-signals',
-        'spaces-for-you',
         'across-the-platform',
       ]);
       expect(
@@ -336,12 +356,12 @@ describe('resolveHomeWidgetOrder', () => {
           'calls',
         ]),
       ).toEqual([
+        'spaces-for-you',
         'across-the-platform',
         'relevant-signals',
         'my-adventures',
         'my-drafts',
         'waiting-on-you',
-        'spaces-for-you',
         'my-wallet',
         'calls',
       ]);
@@ -368,12 +388,12 @@ describe('resolveHomeWidgetOrder', () => {
           'waiting-on-you',
         ]),
       ).toEqual([
+        'spaces-for-you',
         'across-the-platform',
         'relevant-signals',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
-        'spaces-for-you',
         'my-wallet',
         'calls',
       ]);
@@ -395,11 +415,11 @@ describe('resolveHomeWidgetOrder', () => {
       const first = normalizeHomeLayout(saved);
       expect(homeLayoutColumns(first)).toEqual({
         main: [
+          'spaces-for-you',
           'waiting-on-you',
           'my-adventures',
           'my-drafts',
           'relevant-signals',
-          'spaces-for-you',
         ],
         rail: ['my-wallet', 'calls'],
       });
@@ -428,13 +448,13 @@ describe('resolveHomeWidgetOrder', () => {
       });
       expect(homeLayoutColumns(layoutWithCallsInMain)).toEqual({
         main: [
+          'spaces-for-you',
           'waiting-on-you',
           'my-wallet',
           'calls',
           'my-adventures',
           'my-drafts',
           'relevant-signals',
-          'spaces-for-you',
         ],
         rail: ['across-the-platform'],
       });
@@ -475,22 +495,23 @@ describe('resolveHomeWidgetOrder', () => {
       });
       expect(homeLayoutColumns(callsHidden)).toEqual({
         main: [
+          'spaces-for-you',
           'waiting-on-you',
           'my-adventures',
           'my-drafts',
           'relevant-signals',
-          'spaces-for-you',
         ],
         rail: ['my-wallet', 'across-the-platform'],
       });
     });
   });
 
-  describe('Spaces for you', () => {
-    it('is the last widget of the main column by default, after Latest signals', () => {
+  describe('Featured spaces', () => {
+    it('is the first widget of the main column by default, above Waiting on you', () => {
+      expect(DEFAULT_HOME_ORDER[0]).toBe('spaces-for-you');
       const columns = homeLayoutColumns(defaultHomeLayout());
-      expect(columns.main.at(-1)).toBe('spaces-for-you');
-      expect(columns.main.at(-2)).toBe('relevant-signals');
+      expect(columns.main[0]).toBe('spaces-for-you');
+      expect(columns.main[1]).toBe('waiting-on-you');
       expect(DEFAULT_HOME_RAIL).not.toContain('spaces-for-you');
       expect(DEFAULT_HOME_HIDDEN).not.toContain('spaces-for-you');
       expect(DEFAULT_HOME_HIDDEN_MOBILE).not.toContain('spaces-for-you');
@@ -499,15 +520,36 @@ describe('resolveHomeWidgetOrder', () => {
       );
     });
 
-    it('comes before the rail widgets on a phone', () => {
+    it('is the first widget on a phone too', () => {
       const phone = resolveHomeColumns(defaultHomeLayout(), {
         mobile: true,
         wide: false,
       });
-      expect(phone.main).toEqual(DEFAULT_LAYOUT.order);
-      expect(phone.main.indexOf('spaces-for-you')).toBe(
-        phone.main.indexOf('relevant-signals') + 1,
-      );
+      expect(phone.main).toEqual(DEFAULT_ON);
+      expect(phone.main.slice(0, 2)).toEqual([
+        'spaces-for-you',
+        'waiting-on-you',
+      ]);
+    });
+
+    it('stays where it was in a layout saved with it further down', () => {
+      // The default order before it moved to the top, saved by the person.
+      const saved = {
+        order: [
+          'waiting-on-you',
+          'my-adventures',
+          'my-drafts',
+          'relevant-signals',
+          'spaces-for-you',
+          'my-wallet',
+          'calls',
+          'across-the-platform',
+        ],
+        hidden: ['my-drafts'],
+        rail: ['my-wallet', 'calls', 'across-the-platform'],
+        hiddenMobile: [],
+      };
+      expect(normalizeHomeLayout(saved)).toEqual(saved);
     });
 
     it('is on, in the main column, in a layout saved before it existed', () => {
@@ -526,24 +568,24 @@ describe('resolveHomeWidgetOrder', () => {
         hiddenMobile: [],
       };
       const first = normalizeHomeLayout(saved);
-      // After the last of the widgets that come before it by default.
+      // First: no widget comes before it by default.
       expect(first.order).toEqual([
+        'spaces-for-you',
         'calls',
         'my-wallet',
         'relevant-signals',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
-        'spaces-for-you',
         'across-the-platform',
       ]);
       expect(first.hidden).toEqual(['my-adventures']);
       expect(homeLayoutColumns(first)).toEqual({
         main: [
+          'spaces-for-you',
           'relevant-signals',
           'waiting-on-you',
           'my-drafts',
-          'spaces-for-you',
         ],
         rail: ['calls', 'my-wallet', 'across-the-platform'],
       });
@@ -556,7 +598,7 @@ describe('resolveHomeWidgetOrder', () => {
         true,
       );
       const again = normalizeHomeLayout(moved);
-      expect(again.hidden).toEqual(['spaces-for-you']);
+      expect(again.hidden).toEqual(['across-the-platform', 'spaces-for-you']);
       expect(again.rail).toContain('spaces-for-you');
       expect(visibleHomeWidgets(again)).not.toContain('spaces-for-you');
       expect(homeLayoutSchema.safeParse(moved).success).toBe(true);
@@ -585,7 +627,7 @@ describe('resolveHomeWidgetOrder', () => {
       });
       expect(phone.rail).toEqual([]);
       expect(after(phone.main, 'my-adventures')).toBe('my-drafts');
-      expect(phone.main).toEqual(DEFAULT_LAYOUT.order);
+      expect(phone.main).toEqual(DEFAULT_ON);
     });
 
     it('goes directly after My adventures wherever the person put My adventures', () => {
@@ -599,11 +641,11 @@ describe('resolveHomeWidgetOrder', () => {
           'across-the-platform',
         ]),
       ).toEqual([
+        'spaces-for-you',
         'relevant-signals',
         'my-adventures',
         'my-drafts',
         'waiting-on-you',
-        'spaces-for-you',
         'my-wallet',
         'calls',
         'across-the-platform',
@@ -618,6 +660,7 @@ describe('resolveHomeWidgetOrder', () => {
           'my-adventures',
         ]),
       ).toEqual([
+        'spaces-for-you',
         'waiting-on-you',
         'relevant-signals',
         'my-wallet',
@@ -625,7 +668,6 @@ describe('resolveHomeWidgetOrder', () => {
         'across-the-platform',
         'my-adventures',
         'my-drafts',
-        'spaces-for-you',
       ]);
     });
 
@@ -658,7 +700,7 @@ describe('resolveHomeWidgetOrder', () => {
         hiddenMobile: [],
       });
       expect(homeLayoutColumns(adventuresInRail)).toEqual({
-        main: ['waiting-on-you', 'relevant-signals', 'spaces-for-you'],
+        main: ['spaces-for-you', 'waiting-on-you', 'relevant-signals'],
         rail: [
           'my-adventures',
           'my-drafts',
@@ -686,10 +728,10 @@ describe('resolveHomeWidgetOrder', () => {
         resolveHomeColumns(adventuresInMain, { mobile: true, wide: false })
           .main,
       ).toEqual([
+        'spaces-for-you',
         'waiting-on-you',
         'my-drafts',
         'relevant-signals',
-        'spaces-for-you',
         'my-wallet',
         'calls',
         'across-the-platform',
@@ -712,10 +754,10 @@ describe('resolveHomeWidgetOrder', () => {
       });
       expect(first.order).toEqual(DEFAULT_LAYOUT.order);
       expect(homeLayoutColumns(first).main).toEqual([
+        'spaces-for-you',
         'waiting-on-you',
         'my-drafts',
         'relevant-signals',
-        'spaces-for-you',
       ]);
       const hidden = normalizeHomeLayout(
         setHomeWidgetHidden(first, 'my-drafts', true),
@@ -752,10 +794,45 @@ describe('sanitizeHomeWidgetHidden', () => {
     ).toEqual(['calls', 'my-adventures']);
   });
 
-  it('hides nothing when nothing was saved', () => {
-    expect(sanitizeHomeWidgetHidden()).toEqual([]);
-    expect(sanitizeHomeWidgetHidden(null)).toEqual([]);
+  it('hides what is off by default when nothing was saved', () => {
+    expect(sanitizeHomeWidgetHidden()).toEqual(['across-the-platform']);
+    expect(sanitizeHomeWidgetHidden(null)).toEqual(['across-the-platform']);
+    expect(sanitizeHomeWidgetHidden(null, [...HOME_WIDGET_KEYS])).toEqual([
+      'across-the-platform',
+    ]);
+  });
+
+  it('returns a copy of the default, not the default itself', () => {
+    sanitizeHomeWidgetHidden(null).push('calls');
+    expect(sanitizeHomeWidgetHidden(null)).toEqual(['across-the-platform']);
+  });
+
+  it('keeps a saved empty list empty: the person turned every widget on', () => {
     expect(sanitizeHomeWidgetHidden([])).toEqual([]);
+    expect(sanitizeHomeWidgetHidden([], null)).toEqual([]);
+    expect(sanitizeHomeWidgetHidden([], [...HOME_WIDGET_KEYS])).toEqual([]);
+  });
+
+  it('keeps Across the platform on for a person who saved it on', () => {
+    expect(sanitizeHomeWidgetHidden(['calls'], [...HOME_WIDGET_KEYS])).toEqual([
+      'calls',
+    ]);
+  });
+
+  it('turns a default-off widget off in a layout saved before it existed', () => {
+    expect(
+      sanitizeHomeWidgetHidden(
+        ['calls'],
+        ['waiting-on-you', 'my-adventures', 'relevant-signals', 'calls'],
+      ),
+    ).toEqual(['calls', 'across-the-platform']);
+    // Not listed twice when the person had it off already.
+    expect(
+      sanitizeHomeWidgetHidden(
+        ['across-the-platform'],
+        ['waiting-on-you', 'calls'],
+      ),
+    ).toEqual(['across-the-platform']);
   });
 });
 
@@ -951,18 +1028,20 @@ describe('normalizeHomeLayout', () => {
       }),
     ).toEqual({
       order: [
+        'spaces-for-you',
         'my-wallet',
         'calls',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
         'relevant-signals',
-        'spaces-for-you',
         'across-the-platform',
       ],
-      hidden: ['calls'],
-      // Across the platform was not in the saved order: default column. My
-      // wallet was not either: the column of Calls, which is the main one.
+      // Across the platform was not in the saved order: off, as it is by
+      // default.
+      hidden: ['calls', 'across-the-platform'],
+      // And in its default column. My wallet was not in it either: the
+      // column of Calls, which is the main one.
       rail: ['waiting-on-you', 'across-the-platform'],
       // Calls is off everywhere, so it is not a mobile-only hide.
       hiddenMobile: ['my-adventures'],
@@ -1093,13 +1172,14 @@ describe('homeLayoutColumns', () => {
   it('splits the default layout into main and rail', () => {
     expect(homeLayoutColumns(defaultHomeLayout())).toEqual({
       main: [
+        'spaces-for-you',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
         'relevant-signals',
-        'spaces-for-you',
       ],
-      rail: ['my-wallet', 'calls', 'across-the-platform'],
+      // Across the platform is off by default.
+      rail: ['my-wallet', 'calls'],
     });
   });
 
@@ -1140,10 +1220,10 @@ describe('homeLayoutColumns', () => {
       ),
     ).toEqual({
       main: [
+        'spaces-for-you',
         'waiting-on-you',
         'my-drafts',
         'relevant-signals',
-        'spaces-for-you',
       ],
       rail: ['my-wallet', 'across-the-platform'],
     });
@@ -1205,11 +1285,11 @@ describe('resolveHomeColumns', () => {
       ),
     ).toEqual({
       main: [
+        'spaces-for-you',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
         'relevant-signals',
-        'spaces-for-you',
       ],
       rail: [],
     });
@@ -1238,11 +1318,11 @@ describe('moveVisibleHomeWidget', () => {
     expect(
       moveVisibleHomeWidget(defaultHomeLayout(), 'my-adventures', -1).order,
     ).toEqual([
+      'spaces-for-you',
       'my-adventures',
       'waiting-on-you',
       'my-drafts',
       'relevant-signals',
-      'spaces-for-you',
       'my-wallet',
       'calls',
       'across-the-platform',
@@ -1250,11 +1330,11 @@ describe('moveVisibleHomeWidget', () => {
     expect(
       moveVisibleHomeWidget(defaultHomeLayout(), 'my-adventures', 1).order,
     ).toEqual([
+      'spaces-for-you',
       'waiting-on-you',
       'my-drafts',
       'my-adventures',
       'relevant-signals',
-      'spaces-for-you',
       'my-wallet',
       'calls',
       'across-the-platform',
@@ -1272,21 +1352,21 @@ describe('moveVisibleHomeWidget', () => {
       ],
     });
     expect(moveVisibleHomeWidget(saved, 'relevant-signals', -1).order).toEqual([
+      'spaces-for-you',
       'relevant-signals',
       'my-adventures',
       'my-drafts',
       'waiting-on-you',
-      'spaces-for-you',
       'my-wallet',
       'calls',
       'across-the-platform',
     ]);
     expect(moveVisibleHomeWidget(saved, 'relevant-signals', 1).order).toEqual([
+      'spaces-for-you',
       'waiting-on-you',
       'my-adventures',
       'my-drafts',
       'across-the-platform',
-      'spaces-for-you',
       'my-wallet',
       'calls',
       'relevant-signals',
@@ -1303,11 +1383,11 @@ describe('moveVisibleHomeWidget', () => {
     expect(moved).toEqual({
       ...saved,
       order: [
+        'spaces-for-you',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
         'relevant-signals',
-        'spaces-for-you',
         'my-wallet',
         'across-the-platform',
         'calls',
@@ -1317,15 +1397,20 @@ describe('moveVisibleHomeWidget', () => {
   });
 
   it('does nothing at either end', () => {
-    const saved = defaultHomeLayout();
-    expect(moveVisibleHomeWidget(saved, 'waiting-on-you', -1)).toBe(saved);
+    const saved = layout();
+    expect(moveVisibleHomeWidget(saved, 'spaces-for-you', -1)).toBe(saved);
     expect(moveVisibleHomeWidget(saved, 'across-the-platform', 1)).toBe(saved);
   });
 
   it('counts the ends among the visible widgets only', () => {
-    const saved = layout({ hidden: ['waiting-on-you', 'across-the-platform'] });
+    const saved = layout({
+      hidden: ['spaces-for-you', 'waiting-on-you', 'across-the-platform'],
+    });
     expect(moveVisibleHomeWidget(saved, 'my-adventures', -1)).toBe(saved);
     expect(moveVisibleHomeWidget(saved, 'calls', 1)).toBe(saved);
+    // By default Across the platform is off, so Calls is the last one.
+    const byDefault = defaultHomeLayout();
+    expect(moveVisibleHomeWidget(byDefault, 'calls', 1)).toBe(byDefault);
   });
 
   it('does nothing for a hidden widget', () => {
@@ -1337,11 +1422,11 @@ describe('moveVisibleHomeWidget', () => {
   it('still moves a widget that is hidden on mobile only', () => {
     const saved = layout({ hiddenMobile: ['calls'] });
     expect(moveVisibleHomeWidget(saved, 'calls', -1).order).toEqual([
+      'spaces-for-you',
       'waiting-on-you',
       'my-adventures',
       'my-drafts',
       'relevant-signals',
-      'spaces-for-you',
       'calls',
       'my-wallet',
       'across-the-platform',
@@ -1352,8 +1437,28 @@ describe('moveVisibleHomeWidget', () => {
 describe('setHomeWidgetHidden', () => {
   it('turns a widget off and on again', () => {
     const off = setHomeWidgetHidden(defaultHomeLayout(), 'calls', true);
-    expect(off).toEqual({ ...DEFAULT_LAYOUT, hidden: ['calls'] });
+    expect(off).toEqual({
+      ...DEFAULT_LAYOUT,
+      hidden: ['across-the-platform', 'calls'],
+    });
     expect(setHomeWidgetHidden(off, 'calls', false)).toEqual(DEFAULT_LAYOUT);
+  });
+
+  it('turns Across the platform on from the default, in the rail, and keeps it on', () => {
+    const on = setHomeWidgetHidden(
+      defaultHomeLayout(),
+      'across-the-platform',
+      false,
+    );
+    expect(on.hidden).toEqual([]);
+    expect(homeLayoutColumns(on).rail).toEqual([
+      'my-wallet',
+      'calls',
+      'across-the-platform',
+    ]);
+    // Saved and read again: the person's choice, not the default.
+    expect(normalizeHomeLayout(on)).toEqual(on);
+    expect(isUnsetHomeLayout(on)).toBe(false);
   });
 
   it('does not list a widget twice when it is hidden again', () => {
@@ -1381,7 +1486,11 @@ describe('setHomeWidgetHidden', () => {
     const off = setHomeWidgetHidden(saved, 'calls', true);
     expect(off.order).toEqual(DEFAULT_LAYOUT.order);
     expect(off.rail).toEqual(DEFAULT_LAYOUT.rail);
-    expect(saved).toEqual({ ...DEFAULT_LAYOUT, hiddenMobile: ['calls'] });
+    expect(saved).toEqual({
+      ...DEFAULT_LAYOUT,
+      hidden: [],
+      hiddenMobile: ['calls'],
+    });
   });
 });
 

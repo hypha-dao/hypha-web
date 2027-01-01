@@ -243,7 +243,7 @@ export type MemberHomeFeed = {
 };
 
 /**
- * The spaces Home suggests under Spaces for you, in this order: Hypha
+ * The spaces Home suggests under Featured spaces, in this order: Hypha
  * Platform, Hypha Energy and Hypha Flywheel. Always these, and no others. A
  * member is not shown the ones they already joined.
  */
@@ -255,7 +255,7 @@ export const MEMBER_HOME_SUGGESTED_SPACE_SLUGS = [
 
 /**
  * The suggested spaces the member has not joined, in the suggested order.
- * Empty once they are in all of them: Home then has no Spaces for you.
+ * Empty once they are in all of them: Home then has no Featured spaces.
  */
 export function memberHomeSuggestedSpaceSlugs(
   joinedSlugs: Iterable<string>,

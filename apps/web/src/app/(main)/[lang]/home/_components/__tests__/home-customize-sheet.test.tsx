@@ -79,11 +79,11 @@ describe('HomeCustomizeSheet', () => {
       'customizeTitle',
     );
     expect(order()).toEqual([
+      'spaces-for-you',
       'waiting-on-you',
       'my-adventures',
       'my-drafts',
       'relevant-signals',
-      'spaces-for-you',
       'my-wallet',
       'calls',
       'across-the-platform',
@@ -93,7 +93,7 @@ describe('HomeCustomizeSheet', () => {
     expect(slotOf('my-drafts')).toBe('slotMain');
     expect(row('my-drafts').textContent).toContain('widgetDrafts');
     expect(row('my-drafts').textContent).toContain('widgetDraftsDescription');
-    // Spaces for you: a widget like the others, last in the main column.
+    // Featured spaces: a widget like the others, first in the main column.
     expect(slotOf('spaces-for-you')).toBe('slotMain');
     expect(row('spaces-for-you').textContent).toContain('widgetSpaces');
     expect(row('spaces-for-you').textContent).toContain(
@@ -103,7 +103,18 @@ describe('HomeCustomizeSheet', () => {
     expect(row('my-wallet').textContent).toContain('widgetWallet');
     expect(row('my-wallet').textContent).toContain('widgetWalletDescription');
     expect(slotOf('calls')).toBe('slotRail');
-    expect(slotOf('across-the-platform')).toBe('slotRail');
+    // Across the platform: listed, with its text, and off until turned on.
+    expect(slotOf('across-the-platform')).toBe('slotHidden');
+    expect(row('across-the-platform').getAttribute('data-shown')).toBe('false');
+    expect(row('across-the-platform').textContent).toContain('widgetPlatform');
+    expect(row('across-the-platform').textContent).toContain(
+      'widgetPlatformDescription',
+    );
+    expect(
+      within(row('across-the-platform'))
+        .getByRole('switch')
+        .getAttribute('aria-checked'),
+    ).toBe('false');
     expect(row('waiting-on-you').textContent).toContain(
       'widgetWaitingDescription',
     );
@@ -128,13 +139,20 @@ describe('HomeCustomizeSheet', () => {
       button('waiting-on-you', 'railOff:{"widget":"waitingOnYou"}'),
     );
     expect(slotOf('waiting-on-you')).toBe('slotRail');
-    // Hide Across the platform on mobile only.
+    // Turn Across the platform on: it comes back in the rail.
+    fireEvent.click(within(row('across-the-platform')).getByRole('switch'));
+    expect(slotOf('across-the-platform')).toBe('slotRail');
+    // And hide it on mobile only.
     fireEvent.click(button('across-the-platform', 'screenMobileShown'));
     // My adventures up one.
     fireEvent.click(
       button('my-adventures', 'screenMoveUp:{"screen":"widgetAdventures"}'),
     );
-    expect(order().slice(0, 2)).toEqual(['my-adventures', 'waiting-on-you']);
+    expect(order().slice(0, 3)).toEqual([
+      'spaces-for-you',
+      'my-adventures',
+      'waiting-on-you',
+    ]);
 
     expect(onSave).not.toHaveBeenCalled();
     expect(save().hasAttribute('disabled')).toBe(false);
@@ -143,11 +161,11 @@ describe('HomeCustomizeSheet', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith({
       order: [
+        'spaces-for-you',
         'my-adventures',
         'waiting-on-you',
         'my-drafts',
         'relevant-signals',
-        'spaces-for-you',
         'my-wallet',
         'calls',
         'across-the-platform',
@@ -180,8 +198,23 @@ describe('HomeCustomizeSheet', () => {
       true,
     );
     expect(
-      button('waiting-on-you', /screenMoveUp/).hasAttribute('disabled'),
+      button('spaces-for-you', /screenMoveUp/).hasAttribute('disabled'),
     ).toBe(true);
+  });
+
+  it('saves Across the platform turned on as the layout of the person', async () => {
+    const onSave = vi.fn(async () => undefined);
+    render(<Harness onSave={onSave} />);
+    fireEvent.click(within(row('across-the-platform')).getByRole('switch'));
+    expect(row('across-the-platform').getAttribute('data-shown')).toBe('true');
+    // No longer the default, so it can be saved and reset.
+    expect(reset().hasAttribute('disabled')).toBe(false);
+    fireEvent.click(save());
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith({
+      ...defaultHomeLayout(),
+      hidden: [],
+    });
   });
 
   it('resets the draft to the defaults and saves that as no layout', async () => {
@@ -204,8 +237,11 @@ describe('HomeCustomizeSheet', () => {
       />,
     );
     expect(order()[0]).toBe('calls');
+    // Across the platform was on in the layout the person had.
+    expect(slotOf('across-the-platform')).toBe('slotMain');
     fireEvent.click(reset());
-    expect(order()[0]).toBe('waiting-on-you');
+    expect(order().slice(0, 2)).toEqual(['spaces-for-you', 'waiting-on-you']);
+    expect(slotOf('across-the-platform')).toBe('slotHidden');
     expect(slotOf('my-adventures')).toBe('slotMain');
     expect(slotOf('calls')).toBe('slotRail');
     expect(onSave).not.toHaveBeenCalled();

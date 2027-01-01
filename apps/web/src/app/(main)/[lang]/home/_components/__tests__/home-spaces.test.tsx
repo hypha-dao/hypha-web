@@ -114,12 +114,17 @@ describe('HomeSpacesWidget', () => {
     expect(seeAll.getAttribute('href')).toBe('/en/network');
   });
 
-  it('adds no explanation line and no other text of its own', () => {
+  it('has its one-line subtitle under the title, and no other text of its own', () => {
     renderWidget();
-    // The header: the title and SEE ALL. No subtitle under it.
-    const header = heading().parentElement!.parentElement!;
-    expect(header.querySelector('p')).toBeNull();
-    expect(header.textContent).toBe('spacesForYou:{"count":3}seeAll');
+    // The header: the title, SEE ALL, and the subtitle under them.
+    const header = screen.getByTestId('home-widget-spaces-for-you')
+      .firstElementChild!;
+    const lines = header.querySelectorAll('p');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toBe('spacesSubtitle');
+    expect(header.textContent).toBe(
+      'spacesForYou:{"count":3}seeAllspacesSubtitle',
+    );
   });
 
   it.each<[string, string[], string[]]>([

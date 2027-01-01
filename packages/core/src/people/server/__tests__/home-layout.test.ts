@@ -200,6 +200,35 @@ describe('readPersonHomeLayout', () => {
     );
   });
 
+  it('keeps a layout saved under the earlier default as the person saved it', async () => {
+    // Saved when Across the platform was on by default and the spaces widget
+    // came after Latest signals. Only the default has changed since.
+    const earlier = {
+      order: [
+        'waiting-on-you',
+        'my-adventures',
+        'my-drafts',
+        'relevant-signals',
+        'spaces-for-you',
+        'my-wallet',
+        'calls',
+        'across-the-platform',
+      ],
+      hidden: ['my-drafts'],
+      rail: ['my-wallet', 'calls', 'across-the-platform'],
+      hiddenMobile: [],
+    };
+    const { db } = fakeDb([{ home_layout: earlier }]);
+    await expect(readPersonHomeLayout(PERSON_ID, { db })).resolves.toEqual(
+      earlier,
+    );
+  });
+
+  it('answers null for a person who never saved one: Home shows the default', async () => {
+    const { db } = fakeDb([{ home_layout: null }]);
+    await expect(readPersonHomeLayout(PERSON_ID, { db })).resolves.toBeNull();
+  });
+
   it('normalizes a stored value that is partly garbage', async () => {
     const { db } = fakeDb([
       {
@@ -215,16 +244,17 @@ describe('readPersonHomeLayout', () => {
     const layout = await readPersonHomeLayout(PERSON_ID, { db });
     expect(layout).toEqual({
       order: [
+        'spaces-for-you',
         'my-wallet',
         'calls',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
         'relevant-signals',
-        'spaces-for-you',
         'across-the-platform',
       ],
-      hidden: [],
+      // Unreadable, so never saved: what is off by default.
+      hidden: ['across-the-platform'],
       rail: ['my-wallet', 'calls', 'across-the-platform'],
       hiddenMobile: ['my-adventures'],
     });
@@ -250,11 +280,11 @@ describe('readPersonHomeLayout', () => {
     ]);
     expect(await readPersonHomeLayout(PERSON_ID, { db })).toEqual({
       order: [
+        'spaces-for-you',
         'waiting-on-you',
         'relevant-signals',
         'my-adventures',
         'my-drafts',
-        'spaces-for-you',
         'my-wallet',
         'calls',
         'across-the-platform',
@@ -310,16 +340,17 @@ describe('savePersonHomeLayout', () => {
     const { db, queries } = fakeDb([{ id: PERSON_ID }]);
     const normalized = {
       order: [
+        'spaces-for-you',
         'my-wallet',
         'calls',
         'waiting-on-you',
         'my-adventures',
         'my-drafts',
         'relevant-signals',
-        'spaces-for-you',
         'across-the-platform',
       ],
-      hidden: ['calls'],
+      // Across the platform was not in the order sent: off, as by default.
+      hidden: ['calls', 'across-the-platform'],
       rail: ['waiting-on-you', 'across-the-platform'],
       hiddenMobile: ['my-adventures'],
     };

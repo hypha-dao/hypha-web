@@ -518,7 +518,7 @@ export function homeWalletAssets() {
   ];
 }
 
-/** A card of Spaces for you. Hypha Energy unless the test says otherwise. */
+/** A card of Featured spaces. Hypha Energy unless the test says otherwise. */
 export function homeSuggestedSpace(
   overrides: Partial<MemberHomeRecommendedSpace> = {},
 ) {
@@ -566,7 +566,7 @@ type SuggestionsState = {
   retried: number;
 };
 
-/** What Spaces for you reads in a test. Reset with `resetHomeSuggestions`. */
+/** What Featured spaces reads in a test. Reset with `resetHomeSuggestions`. */
 export const homeSuggestions: SuggestionsState = {
   spaces: [],
   pending: false,

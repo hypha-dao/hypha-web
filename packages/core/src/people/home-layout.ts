@@ -38,16 +38,23 @@ export type HomeLayout = {
 };
 
 export const DEFAULT_HOME_ORDER: readonly HomeWidgetKey[] = [
+  // Featured spaces: first in the main column, above Waiting on you.
+  'spaces-for-you',
   'waiting-on-you',
   'my-adventures',
   'my-drafts',
   'relevant-signals',
-  'spaces-for-you',
   'my-wallet',
   'calls',
   'across-the-platform',
 ];
-export const DEFAULT_HOME_HIDDEN: readonly HomeWidgetKey[] = [];
+/**
+ * Off until the person turns it on in Customize Home. Across the platform is
+ * there to add, and is not on Home by default.
+ */
+export const DEFAULT_HOME_HIDDEN: readonly HomeWidgetKey[] = [
+  'across-the-platform',
+];
 export const DEFAULT_HOME_RAIL: readonly HomeWidgetKey[] = [
   'my-wallet',
   'calls',
@@ -145,10 +152,25 @@ export function resolveHomeWidgetOrder(
   return result;
 }
 
+/**
+ * The widgets that are off. Never saved (`null`) means the default: the
+ * widgets that are off by default. A saved list is the person's choice, as it
+ * is: a widget they left on stays on, whatever the default becomes. A widget
+ * added after the person saved (it is not in their saved order) is off when
+ * it is off by default.
+ */
 export function sanitizeHomeWidgetHidden(
   hidden?: readonly string[] | null,
+  savedOrder?: readonly string[] | null,
 ): HomeWidgetKey[] {
-  return knownKeys(hidden);
+  if (!Array.isArray(hidden)) return [...DEFAULT_HOME_HIDDEN];
+  const result = knownKeys(hidden);
+  const saved = knownKeys(savedOrder);
+  if (saved.length === 0) return result;
+  for (const key of DEFAULT_HOME_HIDDEN) {
+    if (!saved.includes(key) && !result.includes(key)) result.push(key);
+  }
+  return result;
 }
 
 /**
@@ -220,7 +242,7 @@ export function isUnsetHomeLayout(layout: unknown): boolean {
 export function normalizeHomeLayout(layout?: unknown): HomeLayout {
   if (isUnsetHomeLayout(layout)) return defaultHomeLayout();
   const input = layout as HomeLayoutInput;
-  const hidden = sanitizeHomeWidgetHidden(input.hidden);
+  const hidden = sanitizeHomeWidgetHidden(input.hidden, input.order);
   return {
     order: resolveHomeWidgetOrder(input.order),
     hidden,

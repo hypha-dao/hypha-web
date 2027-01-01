@@ -181,7 +181,7 @@ export function HomeMemberSections({
   const [signalSort, setSignalSort] = useHomeSignalSort();
   const grid = useRef<HTMLDivElement>(null);
   const placed = resolveHomeColumns(layout, useHomeColumns(grid));
-  // Spaces for you suggests the spaces the member is not in. In all of them,
+  // Featured spaces suggests the spaces the member is not in. In all of them,
   // there is no such widget: it takes no place in a column.
   const suggestedSpaces = useMemo(
     () => memberHomeSuggestedSpaceSlugs(feed.spaces.map((space) => space.slug)),
