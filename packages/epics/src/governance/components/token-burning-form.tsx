@@ -3,7 +3,7 @@
 import { useForm } from 'react-hook-form';
 import {
   schemaTokenBurning,
-  createAgreementFiles,
+  schemaTokenBurningForm,
   useMe,
   useJwt,
   useTokenBurningOrchestrator,
@@ -26,12 +26,16 @@ import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-re
 import { erc20Abi, isAddress, parseUnits } from 'viem';
 import { resolveTokenDecimals } from '../utils/token-decimals';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const BURN_RESUBMIT_SEGMENT = 'token-burning';
 
 type FormValues = z.infer<typeof schemaTokenBurning>;
 
-const fullSchemaTokenBurning = schemaTokenBurning.extend(createAgreementFiles);
+const fullSchemaTokenBurning = schemaTokenBurningForm;
 const BURN_BALANCE_ERROR_TYPE_EXCEEDS = 'burnAmountExceedsBalance';
 const BURN_BALANCE_ERROR_TYPE_ZERO_ALL = 'burnAllBalanceZero';
 
@@ -78,7 +82,7 @@ export const TokenBurningForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('token-burning', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -97,7 +101,7 @@ export const TokenBurningForm = ({
           },
         ],
       },
-    },
+    }),
     mode: 'onChange',
   });
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -218,6 +222,7 @@ export const TokenBurningForm = ({
   );
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(form, 'token-burning', progress === 100 && !isError);
 
   const handleCreate = async (data: FormValues) => {
     if (!ensureSpaceOnChain(web3SpaceId)) return;

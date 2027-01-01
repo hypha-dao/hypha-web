@@ -6447,8 +6447,6 @@
     "coreContributorsSeeMore": "Voir plus",
     "coreContributorsOpen": "Ouvrir le rôle",
     "coreContributorsLastUpdate": "Dernière mise à jour {when}",
-    "coreContributorsEmpty": "Pas encore de contributeurs principaux",
-    "coreContributorsEmptyBody": "Lorsqu’une proposition de contributeur principal est acceptée, le membre apparaît ici avec son rôle.",
     "coreContributorsCreate": "Proposer un rôle",
     "coreContributorsSeeAgreements": "Voir les accords",
     "coreContributorsError": "Les contributeurs principaux n’ont pas pu être chargés."
@@ -7008,6 +7006,12 @@
           "help": "Écrit en votre nom, dans les espaces ci-dessous. Les publications ne peuvent être ni modifiées ni supprimées. Non sélectionné sauf si vous cochez la case.",
           "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra publier des mises à jour d’activité de contributeur principal en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
         },
+        "proposalsWrite": {
+          "title": "Brouillons de propositions",
+          "covers": "Créer, modifier et supprimer vos propres brouillons de propositions.",
+          "help": "Les brouillons ne sont visibles que par vous. Rien n’est soumis : vous relisez et soumettez chaque proposition dans Hypha. Non sélectionné sauf si vous cochez la case.",
+          "warning": "Hypha n’a pas approuvé cette application. Si vous l’autorisez, elle pourra rédiger et supprimer des brouillons de propositions en votre nom dans les espaces ci-dessous. N’autorisez que si vous faites confiance à cette application et l’avez lancée vous-même."
+        },
         "offlineAccess": {
           "title": "Rester connecté",
           "covers": "Garder l’application connectée sans vous le redemander.",
@@ -7082,12 +7086,23 @@
       "state": {
         "signing": "Demande de signature à ton portefeuille...",
         "waiting": "Envoyé. En attente de la confirmation du réseau...",
+        "notChecked": "Envoyé, mais le résultat n'a pas encore été vérifié. Rouvre cette page plus tard pour le vérifier. Ne le recrée pas pour l'instant.",
         "done": "Terminé. Ton Space est créé ; tu peux revenir à l'app.",
         "cancelled": "Annulé. Rien n'a été créé.",
+        "expired": "Cette demande est terminée, donc rien n'a été envoyé. Reviens à l'app pour voir si une demande plus récente attend, ou recommence.",
         "unknown": "Ton wallet s'est arrêté avant de confirmer l'envoi. Il ne s'est probablement rien passé, mais vérifie l'activité de ton wallet avant de réessayer.",
         "failed": "Cela n'a pas pu être terminé.",
         "unrecorded": "Ton portefeuille l'a envoyé, mais Hypha n'a pas pu l'enregistrer, donc il ne peut pas être confirmé ici. Vérifie l'activité de ton portefeuille et ne réessaie pas.",
         "elsewhere": "Ceci a été approuvé et attend ton portefeuille, peut-être dans un autre onglet. Termine là-bas ; cette page se met à jour toute seule."
+      },
+      "failure": {
+        "notReported": "Hypha n'a jamais su si ton portefeuille l'avait envoyé, et le délai est dépassé. Le nom de lien devrait être de nouveau libre. Vérifie l'activité de ton portefeuille avant de réessayer.",
+        "timedOut": "Cela n'a pas abouti à temps et Hypha n'a rien enregistré. Le nom de lien devrait être de nouveau libre. Vérifie l'activité de ton portefeuille avant de réessayer.",
+        "writeFailed": "Ton Space n'a pas pu être entièrement enregistré. Crée-le à nouveau dans l'app. Le nom de lien devrait être de nouveau libre, et le Space inachevé restera inutilisé.",
+        "chainFailed": "Cela n'a pas abouti et rien n'a été créé. Le nom de lien devrait être de nouveau libre. Tu peux réessayer dans l'app.",
+        "verificationFailed": "Ce qui a été envoyé ne correspond pas à ce que tu as approuvé, donc Hypha n'a rien enregistré. Le nom de lien devrait être de nouveau libre. Vérifie l'activité de ton portefeuille avant de réessayer.",
+        "slugTaken": "Ton Space n'a pas pu être enregistré, car son nom de lien est maintenant pris. Crée-le à nouveau dans l'app avec un autre nom de lien. Le Space inachevé restera inutilisé.",
+        "spaceExists": "Ce Space existe déjà, donc rien de plus n'a été enregistré. Il se peut qu'il n'apparaisse pas dans Hypha. Vérifie tes Spaces avant de le recréer."
       },
       "refused": {
         "notPending": "Cette demande ne peut plus être approuvée. Reviens à l'app et recommence.",
@@ -7420,6 +7435,7 @@
     "member": "Déjà membre de Hypha ?",
     "signIn": "Se connecter",
     "signInAgain": "Se reconnecter",
+    "signInOther": "Se connecter autrement",
     "signedInAs": "Connecté avec {email}.",
     "signOut": "Se déconnecter",
     "submit": "Je participe",
@@ -7496,7 +7512,7 @@
         "email_taken": "Un compte Hypha existe déjà avec cet e-mail. Connectez-vous avec la méthode utilisée la première fois, puis confirmez à nouveau votre place.",
         "wallet_mismatch": "Cet e-mail appartient à un compte Hypha avec un autre wallet. Contactez l’assistance pour que nous réglions cela avec vous.",
         "wallet_taken": "Ce wallet appartient déjà à un autre compte Hypha. Contactez l’assistance pour que nous réglions cela avec vous.",
-        "email_required": "Votre connexion n’a pas d’adresse e-mail. Connectez-vous avec votre e-mail, puis confirmez à nouveau votre place.",
+        "email_required": "Votre compte n’a pas d’adresse e-mail que nous puissions utiliser, et votre profil Hypha en a besoin. Vous ne pouvez pas encore en ajouter une à ce compte. Connectez-vous plutôt avec une adresse e-mail, puis confirmez à nouveau votre place.",
         "unauthorized": "Votre session a expiré. Reconnectez-vous pour terminer.",
         "later": "Cela prend plus de temps que d’habitude. Réessayez maintenant ou revenez sur cette page plus tard."
       }
@@ -7511,7 +7527,7 @@
       "event_not_found": "Cet événement n’est plus disponible.",
       "invalid_rsvp": "Certaines réponses n’ont pas pu être enregistrées. Vérifiez-les et renvoyez-les.",
       "name_required": "Indiquez votre prénom et votre nom.",
-      "email_required": "Votre connexion n’a pas d’adresse e-mail, et il nous en faut une pour vous inscrire. Connectez-vous avec votre e-mail. Vos réponses sont conservées.",
+      "email_required": "Votre compte n’a pas d’adresse e-mail que nous puissions utiliser, et il nous en faut une pour vous envoyer les e-mails de l’événement. Vous ne pouvez pas encore en ajouter une à ce compte. Pour vous inscrire maintenant, connectez-vous plutôt avec une adresse e-mail. Il peut s’agir d’un compte Hypha distinct. Vos réponses sont conservées.",
       "account_lookup_failed": "Nous n’avons pas pu lire votre compte pour l’instant. Vos réponses sont conservées, renvoyez-les dans un moment.",
       "unauthorized": "Votre session a expiré. Reconnectez-vous. Vos réponses sont conservées.",
       "rate_limited": "Trop de tentatives. Attendez {seconds} secondes et réessayez. Vos réponses sont conservées.",
@@ -7597,5 +7613,20 @@
       "rejected": "Rejeté",
       "expired": "Terminé"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Brouillons",
+    "continue": "Continuer",
+    "delete": "Supprimer",
+    "deleteTitle": "Supprimer ce brouillon ?",
+    "deleteBody": "Cela retire le brouillon enregistré. Aucune proposition existante n’est modifiée.",
+    "deleteConfirm": "Supprimer le brouillon",
+    "cancel": "Annuler",
+    "edited": "Modifié {when}",
+    "untitled": "Proposition sans titre",
+    "deleteFailed": "Impossible de supprimer ce brouillon. Il est de retour dans la liste.",
+    "saving": "Enregistrement…",
+    "saved": "Brouillon enregistré",
+    "saveFailed": "Le brouillon n’a pas pu être enregistré. Réessayez."
   }
 }

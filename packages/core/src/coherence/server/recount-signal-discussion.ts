@@ -38,7 +38,7 @@ type SignalRoomRow = {
 };
 
 /**
- * The active signals of a room. A database that has not run migration 0147
+ * The active signals of a room. A database that has not run migration 0149
  * yet has no `last_comment_at`: the comment total is still kept there, as
  * before, and the time of the last comment is not stored.
  */

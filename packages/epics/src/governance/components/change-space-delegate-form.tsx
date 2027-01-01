@@ -5,8 +5,7 @@ import { SpaceLoadingBackdrop } from '../../spaces/components/space-loading-back
 import { CreateAgreementBaseFields } from '../../agreements';
 import {
   useMe,
-  createAgreementFiles,
-  schemaChangeSpaceDelegate,
+  schemaChangeSpaceDelegateForm,
   Space,
   useChangeSpaceDelegateOrchestrator,
   useJwt,
@@ -24,6 +23,10 @@ import {
 } from '../../hooks';
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
 const CHANGE_DELEGATE_RESUBMIT_SEGMENT = 'change-space-delegate';
 
@@ -36,8 +39,7 @@ interface ChangeSpaceDelegateFormProps {
   spaces?: Space[];
 }
 
-const combinedSchemaChangeSpaceDelegate =
-  schemaChangeSpaceDelegate.extend(createAgreementFiles);
+const combinedSchemaChangeSpaceDelegate = schemaChangeSpaceDelegateForm;
 type FormValues = z.infer<typeof combinedSchemaChangeSpaceDelegate>;
 
 export const ChangeSpaceDelegateForm = ({
@@ -60,7 +62,7 @@ export const ChangeSpaceDelegateForm = ({
   const form = useForm<FormValues>({
     resolver,
     mode: 'onChange',
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('change-space-delegate', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -70,7 +72,7 @@ export const ChangeSpaceDelegateForm = ({
       space: undefined,
       member: undefined,
       label: 'Change Delegate',
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
@@ -99,6 +101,11 @@ export const ChangeSpaceDelegateForm = ({
       : null;
 
   useClearResubmitOnSuccess(progress === 100 && !isError);
+  useProposalDraftAutosave(
+    form,
+    'change-space-delegate',
+    progress === 100 && !isError,
+  );
 
   const spaceAddress = form.watch('space');
 

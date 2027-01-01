@@ -6,6 +6,8 @@ const ADA = '@prod_privy_did_privy_ada:example.org';
 const BEN = '@prod_privy_did_privy_ben:example.org';
 const CY = '@prod_privy_did_privy_cy:example.org';
 const DEE = '@prod_privy_did_privy_dee:example.org';
+const ESCAPED =
+  '@prod_privy_did_privy_cmpmzzljv00f80cl13hww1t8r:srv1294735.hstgr.cloud';
 
 const text = (value: string) => [{ type: 'text', text: value }];
 
@@ -34,6 +36,27 @@ describe('timelinePeopleMxids', () => {
         },
       ]),
     ).toEqual([ADA, BEN]);
+  });
+
+  it('reads an id the editor wrapped as <@user:server>', () => {
+    expect(
+      timelinePeopleMxids([
+        { senderMatrixId: ADA, parts: text(`please look <@${BEN}>`) },
+      ]),
+    ).toEqual([ADA, BEN]);
+  });
+
+  it('reads a bridged id whose underscores the editor escaped', () => {
+    expect(
+      timelinePeopleMxids([
+        {
+          senderMatrixId: ADA,
+          parts: text(
+            'hi @prod\\_privy\\_did\\_privy\\_cmpmzzljv00f80cl13hww1t8r:srv1294735.hstgr.cloud please',
+          ),
+        },
+      ]),
+    ).toEqual([ADA, ESCAPED]);
   });
 
   it('starts from the newest message and stops at the limit', () => {

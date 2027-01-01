@@ -6453,8 +6453,6 @@
     "coreContributorsSeeMore": "Meer bekijken",
     "coreContributorsOpen": "Rol openen",
     "coreContributorsLastUpdate": "Laatste update {when}",
-    "coreContributorsEmpty": "Nog geen kernbijdragers",
-    "coreContributorsEmptyBody": "Als een kernbijdrager-voorstel is aangenomen, verschijnt het lid hier met de rol.",
     "coreContributorsCreate": "Stel een rol voor",
     "coreContributorsSeeAgreements": "Bekijk overeenkomsten",
     "coreContributorsError": "Kernbijdragers zijn niet geladen."
@@ -7014,6 +7012,12 @@
           "help": "Schrijft namens jou, in de spaces hieronder. Berichten kunnen niet worden bewerkt of verwijderd. Niet geselecteerd tenzij je het aanvinkt.",
           "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou kernbijdrager-activiteitsupdates plaatsen in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
         },
+        "proposalsWrite": {
+          "title": "Conceptvoorstellen",
+          "covers": "Je eigen conceptvoorstellen maken, bewerken en verwijderen.",
+          "help": "Concepten zijn alleen voor jou zichtbaar. Er wordt niets ingediend: je kijkt elk voorstel zelf na en dient het zelf in via Hypha. Niet geselecteerd tenzij je het aanvinkt.",
+          "warning": "Hypha heeft deze app niet goedgekeurd. Als je dit toestaat, kan hij namens jou conceptvoorstellen schrijven en verwijderen in de spaces hieronder. Sta het alleen toe als je deze app vertrouwt en dit zelf hebt gestart."
+        },
         "offlineAccess": {
           "title": "Verbonden blijven",
           "covers": "De app ingelogd houden zonder het opnieuw te vragen.",
@@ -7088,12 +7092,23 @@
       "state": {
         "signing": "Je wallet wordt gevraagd te ondertekenen...",
         "waiting": "Verstuurd. Wachten op bevestiging van het netwerk...",
+        "notChecked": "Verstuurd, maar het resultaat is nog niet gecontroleerd. Open deze pagina later opnieuw om het te controleren. Maak hem nog niet opnieuw aan.",
         "done": "Klaar. Je Space is gemaakt; je kunt terug naar de app.",
         "cancelled": "Geannuleerd. Er is niets gemaakt.",
+        "expired": "Dit verzoek is afgelopen, dus er is niets verstuurd. Ga terug naar de app om te zien of er een nieuwer verzoek wacht, of begin opnieuw.",
         "unknown": "Je wallet stopte voordat hij bevestigde dat dit verzonden is. Waarschijnlijk is er niets gebeurd, maar controleer je walletactiviteit voordat je het opnieuw probeert.",
         "failed": "Dit kon niet worden voltooid.",
         "unrecorded": "Je wallet heeft dit verzonden, maar Hypha kon het niet vastleggen, dus het kan hier niet worden bevestigd. Controleer je wallet-activiteit en probeer het niet opnieuw.",
         "elsewhere": "Dit is goedgekeurd en wacht op je wallet, misschien in een ander tabblad. Rond het daar af; deze pagina werkt zichzelf bij."
+      },
+      "failure": {
+        "notReported": "Hypha heeft nooit gehoord of je wallet dit verzonden heeft, en de tijd is om. De linknaam zou weer vrij moeten zijn. Controleer je walletactiviteit voordat je het opnieuw probeert.",
+        "timedOut": "Dit is niet op tijd gelukt en Hypha heeft niets opgeslagen. De linknaam zou weer vrij moeten zijn. Controleer je walletactiviteit voordat je het opnieuw probeert.",
+        "writeFailed": "Je Space kon niet volledig worden opgeslagen. Maak hem opnieuw aan in de app. De linknaam zou weer vrij moeten zijn, en de onvoltooide Space blijft ongebruikt.",
+        "chainFailed": "Dit is niet gelukt en er is niets gemaakt. De linknaam zou weer vrij moeten zijn. Je kunt het opnieuw proberen in de app.",
+        "verificationFailed": "Wat verstuurd is, komt niet overeen met wat je hebt goedgekeurd, dus Hypha heeft niets opgeslagen. De linknaam zou weer vrij moeten zijn. Controleer je walletactiviteit voordat je het opnieuw probeert.",
+        "slugTaken": "Je Space kon niet worden opgeslagen, omdat de linknaam nu bezet is. Maak hem opnieuw aan in de app met een andere linknaam. De onvoltooide Space blijft ongebruikt.",
+        "spaceExists": "Deze Space bestaat al, dus er is verder niets opgeslagen. Misschien is hij niet zichtbaar in Hypha. Controleer je Spaces voordat je hem opnieuw aanmaakt."
       },
       "refused": {
         "notPending": "Dit verzoek kan niet meer worden goedgekeurd. Ga terug naar de app en begin opnieuw.",
@@ -7426,6 +7441,7 @@
     "member": "Al lid van Hypha?",
     "signIn": "Inloggen",
     "signInAgain": "Opnieuw inloggen",
+    "signInOther": "Op een andere manier inloggen",
     "signedInAs": "Ingelogd als {email}.",
     "signOut": "Uitloggen",
     "submit": "Ik doe mee",
@@ -7502,7 +7518,7 @@
         "email_taken": "Er is al een Hypha-account met dit e-mailadres. Log in met de methode die je de eerste keer gebruikte en bevestig je plek opnieuw.",
         "wallet_mismatch": "Dit e-mailadres hoort bij een Hypha-account met een andere wallet. Neem contact op met support, dan lossen we het samen op.",
         "wallet_taken": "Deze wallet hoort al bij een ander Hypha-account. Neem contact op met support, dan lossen we het samen op.",
-        "email_required": "Je login heeft geen e-mailadres. Log in met je e-mail en bevestig je plek opnieuw.",
+        "email_required": "Je account heeft geen e-mailadres dat we kunnen gebruiken, en je Hypha-profiel heeft er een nodig. Je kunt er nog geen aan dit account toevoegen. Log in met een e-mailadres en bevestig je plek opnieuw.",
         "unauthorized": "Je sessie is verlopen. Log opnieuw in om af te ronden.",
         "later": "Dit duurt langer dan normaal. Probeer het nu opnieuw, of kom later terug naar deze pagina."
       }
@@ -7517,7 +7533,7 @@
       "event_not_found": "Dit evenement is niet meer beschikbaar.",
       "invalid_rsvp": "Sommige antwoorden konden niet worden opgeslagen. Controleer ze en verstuur het opnieuw.",
       "name_required": "Vul je voor- en achternaam in.",
-      "email_required": "Je login heeft geen e-mailadres, en dat hebben we nodig om je in te schrijven. Log in met je e-mail. Je antwoorden zijn bewaard.",
+      "email_required": "Je account heeft geen e-mailadres dat we kunnen gebruiken, en we hebben er een nodig om je de e-mails over het evenement te sturen. Je kunt er nog geen aan dit account toevoegen. Log in met een e-mailadres om je nu in te schrijven. Dit kan een apart Hypha-account zijn. Je antwoorden zijn bewaard.",
       "account_lookup_failed": "We konden je account nu niet lezen. Je antwoorden zijn bewaard, verstuur ze zo opnieuw.",
       "unauthorized": "Je sessie is verlopen. Log opnieuw in. Je antwoorden zijn bewaard.",
       "rate_limited": "Te veel pogingen. Wacht {seconds} seconden en probeer het opnieuw. Je antwoorden zijn bewaard.",
@@ -7603,5 +7619,20 @@
       "rejected": "Afgewezen",
       "expired": "Beëindigd"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Concepten",
+    "continue": "Doorgaan",
+    "delete": "Verwijderen",
+    "deleteTitle": "Dit concept verwijderen?",
+    "deleteBody": "Dit verwijdert het opgeslagen concept. Bestaande voorstellen blijven ongewijzigd.",
+    "deleteConfirm": "Concept verwijderen",
+    "cancel": "Annuleren",
+    "edited": "Bewerkt {when}",
+    "untitled": "Voorstel zonder titel",
+    "deleteFailed": "Die conceptversie kon niet worden verwijderd. Hij staat weer in de lijst.",
+    "saving": "Opslaan…",
+    "saved": "Concept opgeslagen",
+    "saveFailed": "Het concept kon niet worden opgeslagen. Probeer het opnieuw."
   }
 }

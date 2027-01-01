@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { Fragment, useState } from 'react';
 
+import { matrixUserIdFromMatrixToHref } from '@hypha-platform/core/client';
 import { cn } from '@hypha-platform/ui-utils';
 
 export type SimpleHtmlNode =
@@ -182,6 +183,49 @@ const headingClassName: Record<1 | 2 | 3 | 4, string> = {
   4: 'text-sm font-medium leading-snug',
 };
 
+function simpleHtmlHasSpoiler(nodes: SimpleHtmlNode[]): boolean {
+  for (const node of nodes) {
+    if (node.type === 'spoiler') return true;
+    if (node.type === 'ul' || node.type === 'ol') {
+      if (node.items.some(simpleHtmlHasSpoiler)) return true;
+      continue;
+    }
+    if ('children' in node && simpleHtmlHasSpoiler(node.children)) return true;
+  }
+  return false;
+}
+
+/** Visible text of a parsed HTML subtree (mention pill labels, copy). */
+export function collectSimpleHtmlText(nodes: SimpleHtmlNode[]): string {
+  return nodes
+    .map((node) => {
+      switch (node.type) {
+        case 'text':
+          return node.value;
+        case 'code':
+          return node.value;
+        case 'linebreak':
+          return ' ';
+        case 'bold':
+        case 'italic':
+        case 'underline':
+        case 'strike':
+        case 'spoiler':
+        case 'blockquote':
+        case 'heading':
+          return collectSimpleHtmlText(node.children);
+        case 'a':
+          return collectSimpleHtmlText(node.children);
+        case 'ul':
+        case 'ol':
+          return node.items.map(collectSimpleHtmlText).join(' ');
+        default:
+          return '';
+      }
+    })
+    .join('');
+}
+
 export function renderSimpleHtmlNodes(
   nodes: SimpleHtmlNode[],
   keyPrefix = '',
@@ -189,12 +233,18 @@ export function renderSimpleHtmlNodes(
   transformText?: (fragment: string) => ReactNode,
   /** Mentions inside `<a>` without auto-linking the href text. */
   transformAnchorText?: (fragment: string) => ReactNode,
+  /** `matrix.to` user permalinks: resolve the MXID, using link text as a name fallback. */
+  transformMentionLink?: (
+    matrixUserId: string,
+    displayText: string,
+  ) => ReactNode,
 ): React.ReactNode[] {
   return renderSimpleHtmlNodesInner(
     nodes,
     keyPrefix,
     transformText,
     transformAnchorText,
+    transformMentionLink,
     false,
   );
 }
@@ -204,6 +254,9 @@ function renderSimpleHtmlNodesInner(
   keyPrefix: string,
   transformText: ((fragment: string) => ReactNode) | undefined,
   transformAnchorText: ((fragment: string) => ReactNode) | undefined,
+  transformMentionLink:
+    | ((matrixUserId: string, displayText: string) => ReactNode)
+    | undefined,
   insideAnchor: boolean,
 ): React.ReactNode[] {
   const applyText = insideAnchor ? transformAnchorText : transformText;
@@ -213,6 +266,7 @@ function renderSimpleHtmlNodesInner(
       prefix,
       transformText,
       transformAnchorText,
+      transformMentionLink,
       insideAnchor,
     );
   return nodes.map((n, i) => {
@@ -259,7 +313,22 @@ function renderSimpleHtmlNodesInner(
             {walk(n.children, `${k}-`)}
           </del>
         );
-      case 'a':
+      case 'a': {
+        const mentionId = matrixUserIdFromMatrixToHref(n.href);
+        if (
+          mentionId &&
+          transformMentionLink &&
+          !simpleHtmlHasSpoiler(n.children)
+        ) {
+          return (
+            <Fragment key={k}>
+              {transformMentionLink(
+                mentionId,
+                collectSimpleHtmlText(n.children),
+              )}
+            </Fragment>
+          );
+        }
         return (
           <a
             key={k}
@@ -273,10 +342,12 @@ function renderSimpleHtmlNodesInner(
               `${k}-`,
               transformText,
               transformAnchorText,
+              transformMentionLink,
               true,
             )}
           </a>
         );
+      }
       case 'spoiler':
         return <SpoilerSpan key={k}>{walk(n.children, `${k}-`)}</SpoilerSpan>;
       case 'blockquote':
@@ -335,13 +406,26 @@ export function ChatMessageRichText({
   html,
   transformText,
   transformAnchorText,
+  transformMentionLink,
 }: {
   html: string;
   transformText?: (fragment: string) => ReactNode;
   transformAnchorText?: (fragment: string) => ReactNode;
+  transformMentionLink?: (
+    matrixUserId: string,
+    displayText: string,
+  ) => ReactNode;
 }) {
   const nodes = parseSimpleMatrixHtml(html);
   return (
-    <>{renderSimpleHtmlNodes(nodes, '', transformText, transformAnchorText)}</>
+    <>
+      {renderSimpleHtmlNodes(
+        nodes,
+        '',
+        transformText,
+        transformAnchorText,
+        transformMentionLink,
+      )}
+    </>
   );
 }

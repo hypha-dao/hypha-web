@@ -82,8 +82,8 @@ function Panel({
 }: {
   initial: Message[];
   enabled?: boolean;
-  namedMatrixUserIds?: ReadonlyMap<string, string>;
-  namedSubs?: ReadonlyMap<string, string>;
+  namedMatrixUserIds?: { has: (matrixUserId: string) => boolean };
+  namedSubs?: { has: (sub: string) => boolean };
   seen: ReadonlyMap<string, TimelinePerson>[];
 }) {
   const [messages, setMessages] = React.useState(initial);
@@ -145,8 +145,6 @@ describe('useTimelinePeople', () => {
     cleanup();
   });
 
-  // What Home's mention showed: a thread opened with no space has an empty
-  // roster, and every pill but the reader's own read "@Unknown".
   it('names the people a thread shows when the roster holds none of them', () => {
     world.people = [
       person('ada', 'Ada', 'Lovelace'),
@@ -156,13 +154,11 @@ describe('useTimelinePeople', () => {
 
     expect(name(ADA)).toBe('Ada Lovelace');
     expect(name(BEN)).toBe('Ben Okri');
-    // Nobody has this profile: the panel keeps its own fallback.
     expect(name(CY)).toBe('Unknown');
     expect(screen.getByTestId('avatar').textContent).toBe(
       'https://img.example/ben.png',
     );
     expect(screen.getByTestId('sender').textContent).toBe('Ada Lovelace');
-    // The reader has a name already, and a bot has no profile to find.
     expect(world.lookedUp.at(-1)).toEqual([
       'did:privy:ada',
       'did:privy:ben',
@@ -184,6 +180,25 @@ describe('useTimelinePeople', () => {
     expect(name(CY)).toBe('Cy Twombly');
   });
 
+  it('still looks up a person the roster only stored as Unknown', () => {
+    world.people = [person('ben', 'Ben', 'Okri')];
+    // The panel's named sets omit Unknown; passing an empty set is that case.
+    render(
+      <Panel
+        initial={MENTION}
+        namedMatrixUserIds={new Set()}
+        namedSubs={new Set()}
+        seen={[]}
+      />,
+    );
+    expect(world.lookedUp.at(-1)).toEqual([
+      'did:privy:ada',
+      'did:privy:ben',
+      'did:privy:cy',
+    ]);
+    expect(name(BEN)).toBe('Ben Okri');
+  });
+
   it('asks for nobody where the room members are looked up already', () => {
     world.people = [person('ada', 'Ada', 'Lovelace')];
     render(<Panel initial={MENTION} enabled={false} seen={[]} />);
@@ -201,6 +216,21 @@ describe('useTimelinePeople', () => {
     expect(name(BEN)).toBe('Unknown');
   });
 
+  it('keeps a control character in a name, and the avatar with it', () => {
+    world.people = [
+      {
+        ...person('ada', 'Ada\u0001Lovelace', ''),
+        avatarUrl: 'https://img.example/ada-control.png',
+      },
+    ];
+    const seen: ReadonlyMap<string, TimelinePerson>[] = [];
+    render(<Panel initial={MENTION} seen={seen} />);
+    const ada = seen.at(-1)?.get('did:privy:ada');
+    expect(ada?.label).toBe('Ada\u0001Lovelace');
+    expect(ada?.avatarUrl).toBe('https://img.example/ada-control.png');
+    expect(name(ADA)).toBe('Ada\u0001Lovelace');
+  });
+
   it('keeps one answer until a name changes, so the panel settles', () => {
     world.people = [person('ada', 'Ada', 'Lovelace')];
     const seen: ReadonlyMap<string, TimelinePerson>[] = [];
@@ -208,12 +238,10 @@ describe('useTimelinePeople', () => {
     const settled = seen.at(-1);
     expect(settled?.get('did:privy:ada')?.label).toBe('Ada Lovelace');
 
-    // More renders, the same people: the same Map, not a new one each time.
     view.rerender(<Panel initial={MENTION} seen={seen} />);
     view.rerender(<Panel initial={MENTION} seen={seen} />);
     expect(seen.at(-1)).toBe(settled);
 
-    // A profile that arrives is a new answer, once.
     world.people = [
       person('ada', 'Ada', 'Lovelace'),
       person('ben', 'Ben', 'Okri'),
@@ -235,7 +263,23 @@ describe('chat panel names', () => {
 
   it('looks up the timeline people outside direct chats and pipeline threads', () => {
     expect(panel).toMatch(
-      /const timelinePeopleBySub = useTimelinePeople\(\{\s*messages,\s*enabled: !isDirectConversation && !isPipelineThread && rosterSettled,\s*currentUserId,\s*namedMatrixUserIds: matrixUserIdToPersonLabel,\s*namedSubs: personLabelByPrivySub,/,
+      /const timelinePeopleBySub = useTimelinePeople\(\{\s*messages,\s*enabled: !isDirectConversation && !isPipelineThread && rosterSettled,\s*currentUserId,\s*namedMatrixUserIds: namedRosterMatrixUserIds,\s*namedSubs: namedRosterSubs,/,
+    );
+  });
+
+  it('does not treat Unknown as a name the roster already has', () => {
+    expect(panel).toContain("const unknownMemberLabel = t('unknownMember');");
+    expect(panel).toContain(
+      'looksLikePlaceholderMemberLabel(label, unknownMemberLabel)',
+    );
+    expect(panel).toMatch(
+      /if \(!pickUserVisibleMemberLabel\(id, label\)\) continue;/,
+    );
+    expect(panel).toContain(
+      'looksLikePlaceholderMemberLabel(visibleRoster, unknownMemberLabel)',
+    );
+    expect(panel).toContain(
+      'looksLikePlaceholderMemberLabel(visibleBySub, unknownMemberLabel)',
     );
   });
 
@@ -260,7 +304,6 @@ describe('chat panel names', () => {
     expect(timeline).toBeGreaterThan(roster);
     expect(profile).toBeGreaterThan(timeline);
     expect(unknown).toBeGreaterThan(profile);
-    // A new name must relabel the messages already on screen.
     expect(resolver).toMatch(/\n\s+timelinePeopleBySub,\n\s+\],\n\s+\);/);
   });
 

@@ -6,7 +6,10 @@ import {
   uniqueCanonicalPrivySubsFromMxids,
   visibleMatrixMemberName,
 } from '../../../../core/src/matrix/matrix-member-display';
-import { replacePlainTextMatrixMxidsWithLabels } from '../../../../core/src/matrix/mentions';
+import {
+  replacePlainTextMatrixMxidsWithLabels,
+  splitPlainTextMatrixMentions,
+} from '../../../../core/src/matrix/mentions';
 import {
   countCommaSeparatedNames,
   peopleConversationKindForListing,
@@ -707,7 +710,11 @@ function previewLine(
   namesByMatrixId?: ReadonlyMap<string, string>,
   labelForMxid?: (matrixUserId: string) => string,
 ) {
-  const unwrapped = body.replace(/<(@[^>\s]+)>/g, '$1');
+  // Only valid mention tokens unwrap (`<@user:server>` → `@user:server`).
+  // Invalid `<@foo>` and every other byte stay as written.
+  const unwrapped = splitPlainTextMatrixMentions(body)
+    .map((seg) => (seg.kind === 'mxid' ? seg.full : seg.value))
+    .join('');
   const named = replacePlainTextMatrixMxidsWithLabels(unwrapped, (id) =>
     mentionName(id, namesByMatrixId, labelForMxid),
   ).replace(

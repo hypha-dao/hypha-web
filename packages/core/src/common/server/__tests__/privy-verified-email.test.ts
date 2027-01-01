@@ -19,23 +19,38 @@ describe('findPrivyVerifiedEmail', () => {
     ).toEqual({ ok: true, email: 'person@example.test' });
   });
 
-  it('uses the Google or Apple email when there is no other', async () => {
+  it('uses the Google, Apple or LinkedIn email when there is no other', async () => {
     expect(
       await find([{ type: 'google_oauth', email: 'google@example.test' }]),
     ).toEqual({ ok: true, email: 'google@example.test' });
     expect(
       await find([{ type: 'apple_oauth', email: 'apple@example.test' }]),
     ).toEqual({ ok: true, email: 'apple@example.test' });
+    expect(
+      await find([
+        { type: 'smart_wallet', address: '0x1' },
+        { type: 'linkedin_oauth', email: 'LinkedIn@Example.test' },
+      ]),
+    ).toEqual({ ok: true, email: 'linkedin@example.test' });
   });
 
-  it('does not take an email from other accounts', async () => {
+  it('takes no email from other accounts, and logs only the account types', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    warn.mockClear();
     expect(
       await find([
         { type: 'discord_oauth', email: 'discord@example.test' },
         { type: 'wallet', address: '0x1' },
+        { type: 'wallet', address: '0x2' },
         { type: 'apple_oauth', email: null },
       ]),
     ).toEqual({ ok: true, email: null });
+    expect(warn.mock.calls).toEqual([
+      [
+        expect.stringContaining('email_required'),
+        'apple_oauth, discord_oauth, wallet',
+      ],
+    ]);
   });
 
   it('reports a failed lookup or missing configuration instead of no email', async () => {

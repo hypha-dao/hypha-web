@@ -6450,8 +6450,6 @@
     "coreContributorsSeeMore": "Mehr anzeigen",
     "coreContributorsOpen": "Rolle öffnen",
     "coreContributorsLastUpdate": "Letztes Update {when}",
-    "coreContributorsEmpty": "Noch keine Kernbeitragenden",
-    "coreContributorsEmptyBody": "Wird ein Kernbeitragenden-Vorschlag angenommen, erscheint das Mitglied hier mit seiner Rolle.",
     "coreContributorsCreate": "Rolle vorschlagen",
     "coreContributorsSeeAgreements": "Vereinbarungen ansehen",
     "coreContributorsError": "Kernbeitragende konnten nicht geladen werden."
@@ -7011,6 +7009,12 @@
           "help": "Schreibt in deinem Namen, in den Spaces unten. Beiträge können nicht bearbeitet oder entfernt werden. Nicht ausgewählt, solange du es nicht ankreuzt.",
           "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Kernbeitragenden-Aktivitätsupdates posten. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
         },
+        "proposalsWrite": {
+          "title": "Vorschläge entwerfen",
+          "covers": "Deine eigenen Vorschlagsentwürfe erstellen, bearbeiten und löschen.",
+          "help": "Entwürfe siehst nur du. Es wird nichts eingereicht: du prüfst jeden Vorschlag und reichst ihn selbst in Hypha ein. Nicht ausgewählt, solange du es nicht ankreuzt.",
+          "warning": "Hypha hat diese App nicht freigegeben. Wenn du das erlaubst, kann sie in deinem Namen in den Spaces unten Vorschlagsentwürfe schreiben und löschen. Erlaube es nur, wenn du dieser App vertraust und das selbst gestartet hast."
+        },
         "offlineAccess": {
           "title": "Verbunden bleiben",
           "covers": "Die App angemeldet halten, ohne dich erneut zu fragen.",
@@ -7085,12 +7089,23 @@
       "state": {
         "signing": "Deine Wallet wird um die Signatur gebeten...",
         "waiting": "Gesendet. Warten auf die Bestätigung im Netzwerk...",
+        "notChecked": "Gesendet, aber das Ergebnis wurde noch nicht geprüft. Öffne diese Seite später erneut, um es zu prüfen. Erstelle ihn noch nicht noch einmal.",
         "done": "Fertig. Dein Space ist erstellt; du kannst zur App zurückkehren.",
         "cancelled": "Abgebrochen. Es wurde nichts erstellt.",
+        "expired": "Diese Anfrage ist beendet, daher wurde nichts gesendet. Kehre zur App zurück und sieh nach, ob eine neuere wartet, oder beginne neu.",
         "unknown": "Deine Wallet hat angehalten, bevor sie das Senden bestätigt hat. Wahrscheinlich ist nichts passiert, aber prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
         "failed": "Das konnte nicht abgeschlossen werden.",
         "unrecorded": "Deine Wallet hat dies gesendet, aber Hypha konnte es nicht erfassen, daher kann es hier nicht bestätigt werden. Prüfe deine Wallet-Aktivität und versuche es nicht erneut.",
         "elsewhere": "Dies wurde genehmigt und wartet auf deine Wallet, vielleicht in einem anderen Tab. Schließe es dort ab; diese Seite aktualisiert sich von selbst."
+      },
+      "failure": {
+        "notReported": "Hypha hat nie erfahren, ob deine Wallet dies gesendet hat, und die Zeit ist abgelaufen. Der Linkname sollte wieder frei sein. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
+        "timedOut": "Das ist nicht rechtzeitig durchgegangen, und Hypha hat nichts gespeichert. Der Linkname sollte wieder frei sein. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
+        "writeFailed": "Dein Space konnte nicht vollständig gespeichert werden. Bitte erstelle ihn in der App neu. Der Linkname sollte wieder frei sein, und der unfertige Space bleibt ungenutzt.",
+        "chainFailed": "Das ist nicht durchgegangen, und es wurde nichts erstellt. Der Linkname sollte wieder frei sein. Du kannst es in der App erneut versuchen.",
+        "verificationFailed": "Das Gesendete stimmt nicht mit dem überein, was du genehmigt hast, daher hat Hypha nichts gespeichert. Der Linkname sollte wieder frei sein. Prüfe deine Wallet-Aktivität, bevor du es erneut versuchst.",
+        "slugTaken": "Dein Space konnte nicht gespeichert werden, weil sein Linkname inzwischen vergeben ist. Bitte erstelle ihn in der App mit einem anderen Linknamen neu. Der unfertige Space bleibt ungenutzt.",
+        "spaceExists": "Dieser Space existiert bereits, daher wurde nichts weiter gespeichert. Möglicherweise wird er in Hypha nicht angezeigt. Prüfe deine Spaces, bevor du ihn neu erstellst."
       },
       "refused": {
         "notPending": "Diese Anfrage kann nicht mehr genehmigt werden. Kehre zur App zurück und beginne neu.",
@@ -7423,6 +7438,7 @@
     "member": "Schon Hypha-Mitglied?",
     "signIn": "Anmelden",
     "signInAgain": "Erneut anmelden",
+    "signInOther": "Anders anmelden",
     "signedInAs": "Angemeldet als {email}.",
     "signOut": "Abmelden",
     "submit": "Ich bin dabei",
@@ -7499,7 +7515,7 @@
         "email_taken": "Es gibt schon ein Hypha-Konto mit dieser E-Mail. Melde dich mit der Methode an, die du beim ersten Mal benutzt hast, und bestätige deinen Platz noch einmal.",
         "wallet_mismatch": "Diese E-Mail gehört zu einem Hypha-Konto mit einer anderen Wallet. Bitte kontaktiere den Support, dann lösen wir das mit dir.",
         "wallet_taken": "Diese Wallet gehört schon zu einem anderen Hypha-Konto. Bitte kontaktiere den Support, dann lösen wir das mit dir.",
-        "email_required": "Deine Anmeldung hat keine E-Mail-Adresse. Melde dich mit deiner E-Mail an und bestätige deinen Platz noch einmal.",
+        "email_required": "Dein Konto hat keine E-Mail-Adresse, die wir verwenden können, und dein Hypha-Profil braucht eine. Du kannst diesem Konto noch keine hinzufügen. Melde dich stattdessen mit einer E-Mail-Adresse an und bestätige deinen Platz noch einmal.",
         "unauthorized": "Deine Sitzung ist abgelaufen. Melde dich erneut an, um fertigzuwerden.",
         "later": "Das dauert länger als sonst. Versuche es jetzt noch einmal, oder komm später auf diese Seite zurück."
       }
@@ -7514,7 +7530,7 @@
       "event_not_found": "Dieses Event ist nicht mehr verfügbar.",
       "invalid_rsvp": "Einige Antworten konnten nicht gespeichert werden. Bitte prüfe sie und sende es noch einmal.",
       "name_required": "Bitte gib deinen Vor- und Nachnamen an.",
-      "email_required": "Deine Anmeldung hat keine E-Mail-Adresse, und wir brauchen eine, um dich zu registrieren. Melde dich mit deiner E-Mail an. Deine Antworten bleiben erhalten.",
+      "email_required": "Dein Konto hat keine E-Mail-Adresse, die wir verwenden können, und wir brauchen eine, um dir die E-Mails zum Event zu schicken. Du kannst diesem Konto noch keine hinzufügen. Um dich jetzt zu registrieren, melde dich stattdessen mit einer E-Mail-Adresse an. Das kann ein separates Hypha-Konto sein. Deine Antworten bleiben erhalten.",
       "account_lookup_failed": "Wir konnten dein Konto gerade nicht lesen. Deine Antworten bleiben erhalten, bitte sende sie gleich noch einmal.",
       "unauthorized": "Deine Sitzung ist abgelaufen. Melde dich erneut an. Deine Antworten bleiben erhalten.",
       "rate_limited": "Zu viele Versuche. Bitte warte {seconds} Sekunden und versuche es noch einmal. Deine Antworten bleiben erhalten.",
@@ -7600,5 +7616,20 @@
       "rejected": "Abgelehnt",
       "expired": "Beendet"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Entwürfe",
+    "continue": "Weiter",
+    "delete": "Löschen",
+    "deleteTitle": "Diesen Entwurf löschen?",
+    "deleteBody": "Das entfernt den gespeicherten Entwurf. Bestehende Vorschläge bleiben unverändert.",
+    "deleteConfirm": "Entwurf löschen",
+    "cancel": "Abbrechen",
+    "edited": "Bearbeitet {when}",
+    "untitled": "Vorschlag ohne Titel",
+    "deleteFailed": "Der Entwurf konnte nicht gelöscht werden. Er ist wieder in der Liste.",
+    "saving": "Speichern…",
+    "saved": "Entwurf gespeichert",
+    "saveFailed": "Der Entwurf konnte nicht gespeichert werden. Versuche es erneut."
   }
 }

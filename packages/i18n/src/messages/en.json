@@ -6483,8 +6483,6 @@
     "coreContributorsSeeMore": "See more",
     "coreContributorsOpen": "Open role",
     "coreContributorsLastUpdate": "Last update {when}",
-    "coreContributorsEmpty": "No core contributors yet",
-    "coreContributorsEmptyBody": "When a Core Contributor proposal is accepted, the member appears here with their role.",
     "coreContributorsCreate": "Propose a role",
     "coreContributorsSeeAgreements": "See agreements",
     "coreContributorsError": "Core contributors did not load."
@@ -7030,6 +7028,12 @@
           "help": "Writes in your name, in the spaces below. Posts cannot be edited or removed. Not selected unless you tick it.",
           "warning": "Hypha has not approved this app. If you allow this, it can post core contributor activity updates in your name in the spaces below. Allow it only if you trust this app and started this yourself."
         },
+        "proposalsWrite": {
+          "title": "Write proposal drafts",
+          "covers": "Create, edit and delete your own proposal drafts.",
+          "help": "Drafts are private to you. Nothing is submitted: you review and submit each proposal on Hypha. Not selected unless you tick it.",
+          "warning": "Hypha has not approved this app. If you allow this, it can write and delete proposal drafts in your name in the spaces below. Allow it only if you trust this app and started this yourself."
+        },
         "offlineAccess": {
           "title": "Stay connected",
           "covers": "Keep the app signed in without asking you again.",
@@ -7104,12 +7108,23 @@
       "state": {
         "signing": "Asking your wallet to sign...",
         "waiting": "Sent. Waiting for the network to confirm it...",
+        "notChecked": "Sent, but the result has not been checked yet. Open this page again later to check it. Don't create it again yet.",
         "done": "Done. Your Space is created; you can go back to the app.",
         "cancelled": "Cancelled. Nothing was created.",
+        "expired": "This request has ended, so nothing was sent. Go back to the app to see if a newer one is waiting, or start again.",
         "unknown": "Your wallet stopped before confirming it sent this. Most likely nothing happened, but check your wallet activity before trying again.",
         "failed": "This could not be completed.",
         "unrecorded": "Your wallet sent this, but Hypha could not record it, so it can't be confirmed here. Check your wallet activity, and don't try again.",
         "elsewhere": "This was approved and is waiting for your wallet, maybe in another tab. Finish it there; this page updates by itself."
+      },
+      "failure": {
+        "notReported": "Hypha never heard whether your wallet sent this, and the time is over. The link name should be free again. Check your wallet activity before you try again.",
+        "timedOut": "This did not go through in time, and Hypha saved nothing. The link name should be free again. Check your wallet activity before you try again.",
+        "writeFailed": "Your Space could not be fully saved. Please create it again in the app. The link name should be free again, and the unfinished Space will stay unused.",
+        "chainFailed": "This did not go through, and nothing was created. The link name should be free again. You can try again in the app.",
+        "verificationFailed": "What was sent does not match what you approved, so Hypha saved nothing. The link name should be free again. Check your wallet activity before you try again.",
+        "slugTaken": "Your Space could not be saved, because its link name is now taken. Please create it again in the app with another link name. The unfinished Space will stay unused.",
+        "spaceExists": "This Space already exists, so nothing more was saved. It may not show in Hypha. Check your Spaces before you create it again."
       },
       "refused": {
         "notPending": "This request can no longer be approved. Go back to the app and start again.",
@@ -7442,6 +7457,7 @@
     "member": "Already a Hypha member?",
     "signIn": "Sign in",
     "signInAgain": "Sign in again",
+    "signInOther": "Sign in another way",
     "signedInAs": "Signed in as {email}.",
     "signOut": "Sign out",
     "submit": "Count me in",
@@ -7518,7 +7534,7 @@
         "email_taken": "There is already a Hypha account with this email. Sign in with the method you used the first time, then confirm your place again.",
         "wallet_mismatch": "This email belongs to a Hypha account with another wallet. Please contact support so we can fix it with you.",
         "wallet_taken": "This wallet already belongs to another Hypha account. Please contact support so we can fix it with you.",
-        "email_required": "Your sign-in has no email address. Sign in with your email, then confirm your place again.",
+        "email_required": "Your account has no email address we can use, and your Hypha profile needs one. You cannot add one to this account yet. Sign in with an email address instead, then confirm your place again.",
         "unauthorized": "Your session has ended. Sign in again to finish.",
         "later": "This is taking longer than usual. Try again now, or come back to this page later."
       }
@@ -7533,7 +7549,7 @@
       "event_not_found": "This event is no longer available.",
       "invalid_rsvp": "Some answers could not be saved. Please check them and send it again.",
       "name_required": "Please tell us your first and last name.",
-      "email_required": "Your sign-in has no email address, and we need one to register you. Sign in with your email. Your answers are kept.",
+      "email_required": "Your account has no email address we can use, and we need one to send you the event emails. You cannot add one to this account yet. To register now, sign in with an email address instead. This may be a separate Hypha account. Your answers are kept.",
       "account_lookup_failed": "We could not read your account just now. Your answers are kept, please send them again in a moment.",
       "unauthorized": "Your session has ended. Sign in again. Your answers are kept.",
       "rate_limited": "Too many attempts. Please wait {seconds} seconds and try again. Your answers are kept.",
@@ -7619,5 +7635,20 @@
       "rejected": "Rejected",
       "expired": "Ended"
     }
+  },
+  "ProposalDrafts": {
+    "title": "Drafts",
+    "continue": "Continue",
+    "delete": "Delete",
+    "deleteTitle": "Delete this draft?",
+    "deleteBody": "This removes the saved draft. It does not affect any proposal.",
+    "deleteConfirm": "Delete draft",
+    "cancel": "Cancel",
+    "edited": "Edited {when}",
+    "untitled": "Untitled proposal",
+    "deleteFailed": "Could not delete that draft. It is back in the list.",
+    "saving": "Saving…",
+    "saved": "Draft saved",
+    "saveFailed": "Could not save the draft. Try again."
   }
 }

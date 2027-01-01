@@ -23,6 +23,8 @@ import {
 } from '@hypha-platform/ui';
 import {
   ENERGY_BASE_PURPOSES,
+  createEnergyOptimizationSchema,
+  createPercentageStringSchema,
   percentageStringToBigInt,
   type EnergyBasePurpose,
   type EnergyPurposeRanking,
@@ -106,119 +108,9 @@ export const completeRanking = (
 //  Validation
 // ─────────────────────────────────────────────────────────────────────────
 
-const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
-
-export const createPercentageStringSchema = (t: EnergyTranslate) =>
-  z
-    .string()
-    .trim()
-    .refine((value) => {
-      try {
-        percentageStringToBigInt(value);
-        return true;
-      } catch {
-        return false;
-      }
-    }, t('validation.percentageRange'));
-
-export const createEnergyOptimizationSchema = (t: EnergyTranslate) => {
-  const percentageString = createPercentageStringSchema(t);
-  const memberPercentRow = z.object({
-    recipient: z
-      .string()
-      .trim()
-      .regex(ADDRESS_RE, t('validation.selectMemberOrSpace')),
-    percentage: percentageString,
-  });
-  const purposeEnum = z.enum(ENERGY_BASE_PURPOSES);
-
-  return z
-    .object({
-      purpose1: purposeEnum,
-      purpose2: purposeEnum,
-      purpose3: purposeEnum,
-      socialEnabled: z.boolean().optional(),
-      socialMode: z.enum(['FIXED', 'VARIABLE']).optional(),
-      socialFixedKwh: z.string().trim().optional(),
-      socialVariablePercent: z.string().trim().optional(),
-      socialWallets: z.array(memberPercentRow).optional(),
-    })
-    .superRefine((value, ctx) => {
-      if (
-        new Set([value.purpose1, value.purpose2, value.purpose3]).size !== 3
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['purpose3'],
-          message: t('validation.distinctPriorities'),
-        });
-      }
-
-      if (!value.socialEnabled) return;
-
-      if (!value.socialMode) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['socialMode'],
-          message: t('validation.selectSocialMode'),
-        });
-      }
-
-      if (value.socialMode === 'FIXED') {
-        if (!value.socialFixedKwh || !/^\d+$/.test(value.socialFixedKwh)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['socialFixedKwh'],
-            message: t('validation.wholeKwhPerInterval'),
-          });
-        }
-      }
-
-      if (value.socialMode === 'VARIABLE') {
-        let ok = false;
-        try {
-          percentageStringToBigInt(value.socialVariablePercent ?? '');
-          ok = true;
-        } catch {
-          ok = false;
-        }
-        if (!ok) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['socialVariablePercent'],
-            message: t('validation.percentageRange'),
-          });
-        }
-      }
-
-      const wallets = value.socialWallets ?? [];
-      if (wallets.length === 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['socialWallets'],
-          message: t('validation.addTargetWallet'),
-        });
-        return;
-      }
-
-      let totalBps = 0n;
-      let valid = true;
-      for (const wallet of wallets) {
-        try {
-          totalBps += percentageStringToBigInt(wallet.percentage);
-        } catch {
-          valid = false;
-        }
-      }
-      if (valid && totalBps !== 10000n) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['socialWallets'],
-          message: t('validation.targetWalletsTotal100'),
-        });
-      }
-    });
-};
+// The schemas live in core (`governance/energy-form-schemas.ts`), where the create forms and
+// the server share them. They are re-exported here for the energy plugins and forms.
+export { createEnergyOptimizationSchema, createPercentageStringSchema };
 
 export type EnergyOptimizationFormValues = z.infer<
   ReturnType<typeof createEnergyOptimizationSchema>

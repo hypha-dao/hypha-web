@@ -5,8 +5,7 @@ import { useTranslations } from 'next-intl';
 import { z } from 'zod';
 import {
   buildUpdateWhitelistTransaction,
-  createAgreementFiles,
-  schemaCreateAgreementForm,
+  createWhitelistEnergySettlementFormSchema,
 } from '@hypha-platform/core/client';
 import { CreateEnergyProposalForm } from './create-energy-proposal-form';
 import { WhitelistEnergySettlementPlugin } from '../../agreements/plugins/whitelist-energy-settlement/plugin';
@@ -31,19 +30,7 @@ export const CreateWhitelistEnergySettlementForm = ({
   const communityProxyAddress = spaceEnergy?.activation?.communityProxyAddress;
 
   const schema = React.useMemo(
-    () =>
-      schemaCreateAgreementForm.extend(createAgreementFiles).extend({
-        energySettlementWhitelist: z.object({
-          account: z
-            .string()
-            .trim()
-            .regex(
-              /^0x[a-fA-F0-9]{40}$/,
-              t('validation.invalidSettlementAddress'),
-            ),
-          whitelisted: z.boolean(),
-        }),
-      }),
+    () => createWhitelistEnergySettlementFormSchema((key) => t(key)),
     [t],
   );
 

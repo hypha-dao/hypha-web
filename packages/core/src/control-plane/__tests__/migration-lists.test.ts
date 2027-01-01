@@ -200,7 +200,8 @@ describe('migration 0115 matches the Drizzle schema', () => {
           scope !== 'spaces:create' &&
           scope !== 'compass:write' &&
           scope !== 'pipeline:write' &&
-          scope !== 'core-contributors:write',
+          scope !== 'core-contributors:write' &&
+          scope !== 'proposals:write',
       ),
     );
   });
@@ -225,7 +226,8 @@ describe('migration 0125 matches the Drizzle schema', () => {
         (scope) =>
           scope !== 'compass:write' &&
           scope !== 'pipeline:write' &&
-          scope !== 'core-contributors:write',
+          scope !== 'core-contributors:write' &&
+          scope !== 'proposals:write',
       ),
     );
   });
@@ -251,7 +253,9 @@ describe('migration 0129 matches the Drizzle schema', () => {
     ).toEqual(
       CHANNEL_GRANT_CEILING_SCOPES.filter(
         (scope) =>
-          scope !== 'pipeline:write' && scope !== 'core-contributors:write',
+          scope !== 'pipeline:write' &&
+          scope !== 'core-contributors:write' &&
+          scope !== 'proposals:write',
       ),
     );
   });
@@ -282,7 +286,8 @@ describe('migration 0131 matches the Drizzle schema', () => {
       ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
     ).toEqual(
       CHANNEL_GRANT_CEILING_SCOPES.filter(
-        (scope) => scope !== 'core-contributors:write',
+        (scope) =>
+          scope !== 'core-contributors:write' && scope !== 'proposals:write',
       ),
     );
   });
@@ -304,12 +309,16 @@ describe('migration 0144 matches the Drizzle schema', () => {
     'utf8',
   );
 
-  it('lists the same grant ceiling scopes', () => {
+  it('0144 lists the ceiling scopes of its time, before proposals:write', () => {
     const ceiling = activitySql.match(/"scope_ceiling" <@ ARRAY\[([^\]]+)\]/);
     expect(ceiling).not.toBeNull();
     expect(
       ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
-    ).toEqual([...CHANNEL_GRANT_CEILING_SCOPES]);
+    ).toEqual(
+      CHANNEL_GRANT_CEILING_SCOPES.filter(
+        (scope) => scope !== 'proposals:write',
+      ),
+    );
   });
 
   it('is in the migration journal', () => {
@@ -385,15 +394,68 @@ describe('migration 0145 adds the core contributor time commitment', () => {
     expect(entry?.idx).toBe(145);
     expect(previous?.idx).toBe(144);
     expect(entry!.when).toBeGreaterThan(previous!.when);
-    // Drizzle applies by `when`: nothing before it in the journal may be newer.
-    for (const earlier of journal.entries.filter((e) => e.idx < entry!.idx))
-      expect(earlier.when).toBeLessThan(entry!.when);
+    // Drizzle applies by `when`: every earlier entry is older.
+    for (const item of journal.entries) {
+      if (item.idx >= entry!.idx) continue;
+      expect(item.when).toBeLessThan(entry!.when);
+    }
   });
 
   it('is listed once: no duplicate or reapply of the time commitment', () => {
     expect(
       journal.entries.filter((item) => item.tag.includes('time_commitment')),
     ).toHaveLength(1);
+  });
+});
+
+describe('migration 0146 matches the Drizzle schema', () => {
+  const TAG_PROPOSAL_DRAFTS = '0146_proposal_drafts';
+  const proposalDraftsSql = readFileSync(
+    path.join(MIGRATIONS, `${TAG_PROPOSAL_DRAFTS}.sql`),
+    'utf8',
+  );
+
+  it('lists the same grant ceiling scopes', () => {
+    const ceiling = proposalDraftsSql.match(
+      /"scope_ceiling" <@ ARRAY\[([^\]]+)\]/,
+    );
+    expect(ceiling).not.toBeNull();
+    expect(
+      ceiling![1]!.split(',').map((value) => value.trim().replace(/'/g, '')),
+    ).toEqual([...CHANNEL_GRANT_CEILING_SCOPES]);
+  });
+
+  it('is in the migration journal', () => {
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+    ) as { entries: { idx: number; tag: string }[] };
+    expect(
+      journal.entries.find((item) => item.tag === TAG_PROPOSAL_DRAFTS)?.idx,
+    ).toBe(146);
+  });
+});
+
+describe('migration 0147 overview core contributors hypha spaces', () => {
+  const TAG_OVERVIEW_CORE_CONTRIBUTORS =
+    '0147_overview_core_contributors_hypha_spaces';
+  const journal = JSON.parse(
+    readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+  ) as { entries: { idx: number; tag: string; when: number }[] };
+
+  it('is the journal entry after 0146, with a later time', () => {
+    const entry = journal.entries.find(
+      (item) => item.tag === TAG_OVERVIEW_CORE_CONTRIBUTORS,
+    );
+    const previous = journal.entries.find(
+      (item) => item.tag === '0146_proposal_drafts',
+    );
+    expect(entry?.idx).toBe(147);
+    expect(previous?.idx).toBe(146);
+    expect(entry!.when).toBeGreaterThan(previous!.when);
+    for (const item of journal.entries) {
+      if (item.idx >= entry!.idx) continue;
+      expect(item.when).toBeLessThan(entry!.when);
+    }
   });
 });
 

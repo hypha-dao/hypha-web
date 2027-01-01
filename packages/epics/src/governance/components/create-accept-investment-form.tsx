@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import {
-  schemaAcceptInvestment,
+  schemaAcceptInvestmentForm,
   useJwt,
   useMe,
 } from '@hypha-platform/core/client';
@@ -22,8 +22,12 @@ import { ProposalPublishStatusMessage } from './proposal-publish-status-message'
 import { useTranslations } from 'next-intl';
 import { useLocalizedProposalResolver } from '../hooks/use-localized-proposal-resolver';
 import { useSpaceOnChainCheck } from '../hooks/use-space-on-chain-check';
+import {
+  useProposalDraftAutosave,
+  useProposalDraftDefaults,
+} from '../../proposal-drafts/use-proposal-draft';
 
-const fullSchemaCreateAcceptInvestmentForm = schemaAcceptInvestment;
+const fullSchemaCreateAcceptInvestmentForm = schemaAcceptInvestmentForm;
 
 type FormValues = z.infer<typeof fullSchemaCreateAcceptInvestmentForm>;
 
@@ -67,7 +71,7 @@ export const CreateAcceptInvestmentForm = ({
   const formRef = React.useRef<HTMLFormElement>(null);
   const form = useForm<FormValues>({
     resolver,
-    defaultValues: {
+    defaultValues: useProposalDraftDefaults('accept-investment', {
       title: '',
       description: '',
       leadImage: undefined,
@@ -78,12 +82,17 @@ export const CreateAcceptInvestmentForm = ({
       recipient: '',
       investorSendLegs: [{ amount: '', token: '' as `0x${string}` }],
       spaceReceiveLegs: [{ amount: '', token: '' as `0x${string}` }],
-    },
+    }),
   });
 
   useSyncProposalFormIds(form, { creatorId: person?.id, spaceId });
   useScrollToErrors(form, formRef);
   const { resubmitKey } = useResubmitProposalData(form, spaceId, person?.id);
+  useProposalDraftAutosave(
+    form,
+    'accept-investment',
+    progress === 100 && !isError,
+  );
 
   const tAcceptForm = useTranslations(
     'AgreementFlow.plugins.acceptInvestmentForm',

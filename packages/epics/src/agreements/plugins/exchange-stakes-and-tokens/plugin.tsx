@@ -67,15 +67,20 @@ export const ExchangeStakesAndTokensPlugin = ({
     exceedsBalance: sellerAmountExceedsMessage,
     amountTooSmall: sellerAmountTooSmallMessage,
   });
-  const { control, setValue } = useFormContext();
+  const { control, setValue, getValues } = useFormContext();
   const params = useParams();
   const currentSpaceSlug = params.id as string;
   const { space: activeSpace } = useSpaceBySlug(currentSpaceSlug);
   const { person: creator } = useMe();
+  // A form opened on a saved draft already holds the side each party was set to.
   const [sellerRecipientType, setSellerRecipientType] =
-    React.useState<RecipientType>('member');
+    React.useState<RecipientType>(() =>
+      getValues('sellerRecipientType') === 'space' ? 'space' : 'member',
+    );
   const [buyerRecipientType, setBuyerRecipientType] =
-    React.useState<RecipientType>('member');
+    React.useState<RecipientType>(() =>
+      getValues('buyerRecipientType') === 'space' ? 'space' : 'member',
+    );
   const sellerAddress = useWatch({ control, name: 'sellerAddress' }) as
     | string
     | undefined;

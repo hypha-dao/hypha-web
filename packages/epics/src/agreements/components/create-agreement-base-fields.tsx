@@ -64,6 +64,7 @@ import {
   isLegacyGenericResubmitSegment,
 } from '../../utils/resubmit-proposal-template';
 import { revalidateSpaceMemoryOrg } from '../../coherence/hooks/use-space-memory-org';
+import { ProposalDraftSaveStatus } from '../../proposal-drafts/proposal-draft-save-status';
 
 /** Session payload for `RESUBMIT_FORM_DATA_KEY` (lead image / attachments bridge). */
 export type ResubmitFormData = {
@@ -193,11 +194,24 @@ export function CreateAgreementBaseFields({
   } | null>(null);
   const [imageFiles, setImageFiles] = React.useState<File[]>([]);
   const [documentFiles, setDocumentFiles] = React.useState<File[]>([]);
-  const [keptImages, setKeptImages] = React.useState<AgreementMediaItem[]>([]);
+  // A form opened on a saved draft starts with the draft's values: the files it already
+  // links to and its video are shown, as after a resubmit.
+  const [initialMedia] = React.useState(() => {
+    const attachments = form.getValues('attachments');
+    return splitAgreementAttachments(
+      Array.isArray(attachments) ? attachments : [],
+    );
+  });
+  const [keptImages, setKeptImages] = React.useState<AgreementMediaItem[]>(
+    initialMedia.images,
+  );
   const [keptDocuments, setKeptDocuments] = React.useState<
     AgreementMediaItem[]
-  >([]);
-  const [showVideo, setShowVideo] = React.useState(false);
+  >(initialMedia.documents);
+  const [showVideo, setShowVideo] = React.useState(() => {
+    const video = form.getValues('videoUrl');
+    return typeof video === 'string' && video.trim().length > 0;
+  });
   const watchedVideoUrl = form.watch('videoUrl');
 
   const writeProposalAttachments = React.useCallback(
@@ -483,6 +497,7 @@ export function CreateAgreementBaseFields({
                 className="shrink-0 px-0 md:px-3 align-top"
               />
             )}
+            {mode === 'agreement' ? <ProposalDraftSaveStatus /> : null}
             {form.formState.isDirty ? (
               <Button
                 type="button"
