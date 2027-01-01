@@ -109,6 +109,19 @@ export function useHomeGate(lang: Locale) {
   const { person, isLoading: personLoading, meError, revalidate } = useMe();
   const { feed, error, isLoading, retry, markVoted, saveLayout } =
     useHomeFeed();
+  // The identity whose profile this session has read. `/me` answers "no
+  // profile" both for a new person and for a read that went wrong on the way,
+  // so a later "no profile" for the same identity is not a reason to send a
+  // member to sign-up. Another identity, or the same one after a sign-out,
+  // starts with nothing known.
+  const memberId = user?.id ?? null;
+  const profileReadFor = useRef<string | null>(null);
+  if (!isAuthenticated || isLoggingOut) {
+    profileReadFor.current = null;
+  } else if (person && memberId && person.sub === memberId) {
+    profileReadFor.current = memberId;
+  }
+  const profileKnown = memberId !== null && profileReadFor.current === memberId;
   const resolved: MemberHomePhase = resolveMemberHomePhase({
     authLoading,
     jwtLoading: isLoadingJwt,
@@ -117,7 +130,14 @@ export function useHomeGate(lang: Locale) {
     // signed-out visitor from the click on, not from the end of the session.
     authenticated: isAuthenticated && !isLoggingOut,
     personLoading,
-    person: person === null ? 'none' : person ? 'present' : 'missing',
+    person:
+      person === null
+        ? profileKnown
+          ? 'present'
+          : 'none'
+        : person
+        ? 'present'
+        : 'missing',
     meError: Boolean(meError),
     homeLoading: isLoading,
     home: feed === null ? 'none' : feed ? 'present' : 'missing',
