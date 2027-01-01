@@ -18,8 +18,8 @@ const MatrixEngine = dynamic(
 /**
  * When the chat engine (matrix-js-sdk) starts loading.
  *
- * Right after hydration while the sign-in check is open or the person is
- * signed in: chat should be ready as soon as they are. A visitor already
+ * With the page while the sign-in check is open or the person is signed in:
+ * chat should be ready as soon as they are. A visitor already
  * known to be signed out has no session to start, so the engine waits for the
  * document to load and go idle instead of competing with the first screen.
  * Until it has loaded, `useMatrix` answers with its idle value, as it always
@@ -33,7 +33,10 @@ function useLoadEngine(enabled: boolean): boolean {
   const noSessionCookie = useContext(NoSessionCookieContext);
   const settled = useDocumentSettled();
   // Once started it stays: signing out must not unmount a running engine.
-  const [started, setStarted] = useState(false);
+  // With a session cookie on the request (or a tree that did not look) it
+  // starts in the server HTML, as before: the page then names the engine's
+  // scripts from the start instead of after hydration.
+  const [started, setStarted] = useState(enabled && !noSessionCookie);
   useEffect(() => {
     if (!enabled || started) return;
     const knownSignedOut = noSessionCookie && browserHasNoSessionTrace();
