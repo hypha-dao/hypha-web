@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   MEMBER_HOME_SIGNAL_ACTIVITY_DAYS,
+  MEMBER_HOME_SUGGESTED_SPACE_SLUGS,
+  memberHomeSuggestedSpaceSlugs,
   MEMBER_HOME_SIGNAL_DAYS,
   MEMBER_HOME_SIGNAL_PAGE_MAX,
   MEMBER_HOME_SIGNAL_PAGE_SIZE,
@@ -135,6 +137,59 @@ function mention(overrides: Partial<MemberHomeMention>): MemberHomeMention {
     ...overrides,
   };
 }
+
+describe('the spaces Home suggests', () => {
+  it('are Hypha Platform, Hypha Energy and Hypha Flywheel, in that order', () => {
+    expect(MEMBER_HOME_SUGGESTED_SPACE_SLUGS).toEqual([
+      'hypha-platform',
+      'hypha-energy',
+      'hypha-flywheel',
+    ]);
+  });
+
+  it('are all suggested to a person in no space', () => {
+    expect(memberHomeSuggestedSpaceSlugs([])).toEqual([
+      'hypha-platform',
+      'hypha-energy',
+      'hypha-flywheel',
+    ]);
+  });
+
+  it('are all suggested to a member of other spaces only', () => {
+    expect(
+      memberHomeSuggestedSpaceSlugs(['hypha-collective', 'vault-test']),
+    ).toEqual(['hypha-platform', 'hypha-energy', 'hypha-flywheel']);
+  });
+
+  it('leave out each space the member already joined, and keep the order of the rest', () => {
+    expect(memberHomeSuggestedSpaceSlugs(['hypha-energy'])).toEqual([
+      'hypha-platform',
+      'hypha-flywheel',
+    ]);
+    expect(
+      memberHomeSuggestedSpaceSlugs(['hypha-flywheel', 'hypha-platform']),
+    ).toEqual(['hypha-energy']);
+  });
+
+  it('are none once the member is in all three', () => {
+    expect(
+      memberHomeSuggestedSpaceSlugs(
+        new Set([
+          'hypha-flywheel',
+          'hypha-energy',
+          'space-q',
+          'hypha-platform',
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('do not take a sub-space of a suggested space for the space itself', () => {
+    expect(
+      memberHomeSuggestedSpaceSlugs(['hypha-energy-general-assembly']),
+    ).toContain('hypha-energy');
+  });
+});
 
 describe('sortMemberHomeSpaces', () => {
   const space = (

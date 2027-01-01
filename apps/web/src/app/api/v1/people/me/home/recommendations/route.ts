@@ -7,15 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
-const MAX_ITEMS = 24;
-
-function parseLimit(raw: string | null, fallback: number): number {
-  const parsed = Number.parseInt(raw ?? '', 10);
-  if (!Number.isFinite(parsed) || parsed < 0) return fallback;
-  return Math.min(parsed, MAX_ITEMS);
-}
-
-/** Spaces outside the caller's own spaces, for the new-member Home. */
+/** The spaces Home suggests, without the ones the caller is a member of. */
 export async function GET(request: NextRequest) {
   const authToken = request.headers.get('Authorization')?.split(' ')[1] || '';
   if (!authToken) {
@@ -31,10 +23,7 @@ export async function GET(request: NextRequest) {
       db: caller.db,
     });
     const recommendations = await getMemberHomeRecommendations(
-      {
-        excludeSpaceIds: memberSpaces.map((space) => space.id),
-        spaceLimit: parseLimit(request.nextUrl.searchParams.get('spaces'), 3),
-      },
+      { excludeSpaceIds: memberSpaces.map((space) => space.id) },
       { db: caller.db },
     );
     return NextResponse.json(recommendations, {

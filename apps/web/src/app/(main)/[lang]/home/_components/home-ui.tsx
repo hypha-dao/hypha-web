@@ -718,47 +718,6 @@ export function HomeRowsSkeleton({
   );
 }
 
-/** Centered empty state inside the list frame (designed for Proposals on frame 02). */
-export function HomeEmptyCard({
-  title,
-  body,
-  action,
-}: {
-  title: string;
-  body?: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col items-center gap-3 border border-border bg-card px-6 py-8 text-center">
-      <p className="text-[16px] text-foreground" style={HOME_HEADING_FONT}>
-        {title}
-      </p>
-      {body ? (
-        <p className="max-w-[56ch] text-[12px] text-muted-foreground">{body}</p>
-      ) : null}
-      {action ? <div className="pt-1">{action}</div> : null}
-    </div>
-  );
-}
-
-/**
- * Takes the place of a Home button for a feature that is not built yet: the
- * same size as `HomeOutlineLink`, muted, and not interactive.
- */
-export function HomeComingSoon({ children }: { children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        HOME_ACTION_TEXT,
-        'inline-flex h-10 cursor-default select-none items-center justify-center border border-border bg-muted/50 px-4 text-muted-foreground',
-      )}
-      data-testid="home-coming-soon"
-    >
-      {children}
-    </span>
-  );
-}
-
 /** Outline square button with tracked uppercase text, as a link. */
 export function HomeOutlineLink({
   href,

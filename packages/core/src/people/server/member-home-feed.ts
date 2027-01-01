@@ -55,7 +55,7 @@ import type {
   MemberHomeTask,
 } from '../member-home-feed';
 import {
-  MEMBER_HOME_PINNED_SPACE_SLUGS,
+  MEMBER_HOME_SUGGESTED_SPACE_SLUGS,
   memberHomeVotableSpaceIds,
   memberHomePublicSpaceIds,
   selectMemberHomePlatformItems,
@@ -76,7 +76,7 @@ import {
   callOccurrencesInWindow,
   collectPages,
   memberHomeQuestsFromRows,
-  pinThenFill,
+  rowsInKeyOrder,
 } from './member-home-feed-scan';
 
 /** Upper bounds so one request cannot read a whole network. */
@@ -90,8 +90,6 @@ const MILESTONE_LIST_LIMIT = 200;
 const TASK_LIST_LIMIT = 200;
 /** Quests whose milestones and tasks are still work: under way or on hold. */
 const WORKING_QUEST_STATUSES = ['active', 'paused'];
-const RECOMMENDATION_CANDIDATES = 12;
-const RECOMMENDATION_MAX_PAGES = 5;
 const CALL_TYPES = ['call', 'meeting'] as const;
 /** "Across the platform" also lists public events, such as a town hall. */
 const PLATFORM_CALL_TYPES = ['call', 'meeting', 'event'] as const;
@@ -1057,25 +1055,20 @@ export async function getMemberHomeFeed(
 }
 
 /**
- * Spaces a person outside them could join: discoverable to a signed-in member,
- * not archived, sandbox or demo, with members on chain. The pinned Hypha
- * spaces come first in their set order (sub-spaces included); remaining slots
- * go to other spaces ranked by open quests, then by latest activity.
+ * The spaces Home suggests (`MEMBER_HOME_SUGGESTED_SPACE_SLUGS`), in that
+ * order, without the ones in `excludeSpaceIds`: the spaces the member is in.
+ * Never any other space. A suggested space is left out while it cannot be
+ * listed: archived, sandbox or demo, not discoverable to a signed-in member,
+ * or with no members on chain.
  */
 export async function getMemberHomeRecommendations(
   {
     excludeSpaceIds = [],
-    spaceLimit = 3,
   }: {
     excludeSpaceIds?: number[];
-    spaceLimit?: number;
   },
   { db }: DbConfig,
 ): Promise<MemberHomeRecommendations> {
-  const target = Math.max(0, spaceLimit);
-  if (target === 0) return { spaces: [] };
-  const openQuests = sql<number>`(select cast(count(*) as integer) from ${spaceQuests}
-    where ${spaceQuests.spaceId} = ${spaces.id} and ${spaceQuests.status} = 'active')`;
   const columns = {
     id: spaces.id,
     slug: spaces.slug,
@@ -1086,7 +1079,6 @@ export async function getMemberHomeRecommendations(
     logoUrl: spaces.logoUrl,
     ecosystemLogoUrlLight: spaces.ecosystemLogoUrlLight,
     ecosystemLogoUrlDark: spaces.ecosystemLogoUrlDark,
-    openQuestCount: openQuests,
   };
   const listable = and(
     eq(spaces.isArchived, false),
@@ -1127,45 +1119,22 @@ export async function getMemberHomeRecommendations(
     });
   };
 
-  const picked = await pinThenFill({
-    pinned: MEMBER_HOME_PINNED_SPACE_SLUGS,
-    limit: target,
-    keyOf: (entry) => entry.space.slug,
-    readPinned: async () =>
-      discoverableOnChain(
-        await db
-          .select(columns)
-          .from(spaces)
-          .where(
-            and(
-              listable,
-              inArray(spaces.slug, [...MEMBER_HOME_PINNED_SPACE_SLUGS]),
-            ),
-          ),
+  const listed = await discoverableOnChain(
+    await db
+      .select(columns)
+      .from(spaces)
+      .where(
+        and(
+          listable,
+          inArray(spaces.slug, [...MEMBER_HOME_SUGGESTED_SPACE_SLUGS]),
+        ),
       ),
-    // Visibility is read on chain after each page, so a page can lose every
-    // candidate. Keep reading until the list can be filled.
-    readFill: (wanted) =>
-      collectPages({
-        pageSize: Math.max(RECOMMENDATION_CANDIDATES, wanted * 3),
-        maxPages: RECOMMENDATION_MAX_PAGES,
-        readPage: (offset, limit) =>
-          db
-            .select(columns)
-            .from(spaces)
-            .where(
-              and(
-                listable,
-                notInArray(spaces.slug, [...MEMBER_HOME_PINNED_SPACE_SLUGS]),
-              ),
-            )
-            .orderBy(desc(openQuests), desc(spaces.updatedAt), desc(spaces.id))
-            .limit(limit)
-            .offset(offset),
-        keep: discoverableOnChain,
-        enough: (entries) => entries.length >= wanted,
-      }),
-  });
+  );
+  const picked = rowsInKeyOrder(
+    MEMBER_HOME_SUGGESTED_SPACE_SLUGS,
+    listed,
+    (entry) => entry.space.slug,
+  );
 
   return {
     spaces: picked.map(({ space, memberCount }) => ({
@@ -1176,7 +1145,6 @@ export async function getMemberHomeRecommendations(
       logo: logoOf(space),
       leadImage: space.leadImage,
       memberCount,
-      openQuestCount: Number(space.openQuestCount) || 0,
     })),
   };
 }

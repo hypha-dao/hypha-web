@@ -23,7 +23,6 @@ import type { Locale } from '@hypha-platform/i18n';
 
 import {
   HOME_ROW_LIST,
-  HomeComingSoon,
   HomeFilterTabs,
   HomeGroupTitle,
   HomeLoadMoreList,
@@ -568,8 +567,6 @@ export function HomeAdventuresWidget({
                 <HomeTextAction onClick={onClearSpaces}>
                   {t('clearFilter')}
                 </HomeTextAction>
-              ) : filter === 'all' ? (
-                <HomeComingSoon>{t('browseQuestsComingSoon')}</HomeComingSoon>
               ) : undefined
             }
           >

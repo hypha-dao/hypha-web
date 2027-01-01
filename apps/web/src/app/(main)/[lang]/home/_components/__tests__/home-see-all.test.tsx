@@ -83,7 +83,6 @@ vi.mock('../home-shell', () => ({
     refreshFeed: () => undefined,
     markVoted: () => undefined,
     greetingName: 'Vlad',
-    personSlug: 'vlad',
   }),
   useHomeGreetingKey: () => 'greetingAfternoon',
   HomeShell: ({ children }: { children: React.ReactNode }) => (

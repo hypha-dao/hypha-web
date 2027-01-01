@@ -73,7 +73,7 @@ const button = (key: HomeWidgetKey, name: RegExp | string) =>
 describe('HomeCustomizeSheet', () => {
   afterEach(cleanup);
 
-  it('lists the seven widgets in order with where each one sits', () => {
+  it('lists the eight widgets in order with where each one sits', () => {
     render(<Harness onSave={async () => undefined} />);
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
       'customizeTitle',
@@ -83,6 +83,7 @@ describe('HomeCustomizeSheet', () => {
       'my-adventures',
       'my-drafts',
       'relevant-signals',
+      'spaces-for-you',
       'my-wallet',
       'calls',
       'across-the-platform',
@@ -92,6 +93,12 @@ describe('HomeCustomizeSheet', () => {
     expect(slotOf('my-drafts')).toBe('slotMain');
     expect(row('my-drafts').textContent).toContain('widgetDrafts');
     expect(row('my-drafts').textContent).toContain('widgetDraftsDescription');
+    // Spaces for you: a widget like the others, last in the main column.
+    expect(slotOf('spaces-for-you')).toBe('slotMain');
+    expect(row('spaces-for-you').textContent).toContain('widgetSpaces');
+    expect(row('spaces-for-you').textContent).toContain(
+      'widgetSpacesDescription',
+    );
     expect(slotOf('my-wallet')).toBe('slotRail');
     expect(row('my-wallet').textContent).toContain('widgetWallet');
     expect(row('my-wallet').textContent).toContain('widgetWalletDescription');
@@ -140,6 +147,7 @@ describe('HomeCustomizeSheet', () => {
         'waiting-on-you',
         'my-drafts',
         'relevant-signals',
+        'spaces-for-you',
         'my-wallet',
         'calls',
         'across-the-platform',

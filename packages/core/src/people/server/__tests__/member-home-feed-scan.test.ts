@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ScheduledItem } from '../../../schedule/types';
-import { MEMBER_HOME_PINNED_SPACE_SLUGS } from '../../member-home-feed';
+import { MEMBER_HOME_SUGGESTED_SPACE_SLUGS } from '../../member-home-feed';
 import {
   callOccurrencesInWindow,
   collectPages,
   memberHomeQuestsFromRows,
-  pinThenFill,
+  rowsInKeyOrder,
 } from '../member-home-feed-scan';
 
 function rows(offset: number, count: number) {
@@ -126,96 +126,34 @@ describe('callOccurrencesInWindow', () => {
   });
 });
 
-describe('pinThenFill with the pinned Spaces for you', () => {
-  type Space = { id: number; slug: string; parentId: number | null };
-  const collective: Space = {
-    id: 94,
-    slug: 'hypha-collective',
-    parentId: null,
-  };
-  const flywheel: Space = { id: 844, slug: 'hypha-flywheel', parentId: 94 };
-  const energy: Space = { id: 453, slug: 'hypha-energy', parentId: null };
-  const other = (id: number): Space => ({
-    id,
-    slug: `ranked-space-${id}`,
-    parentId: null,
-  });
+describe('rowsInKeyOrder with the spaces Home suggests', () => {
+  type Space = { id: number; slug: string };
+  const platform: Space = { id: 987_654_321, slug: 'hypha-platform' };
+  const energy: Space = { id: 987_654_322, slug: 'hypha-energy' };
+  const flywheel: Space = { id: 987_654_323, slug: 'hypha-flywheel' };
+  const inOrder = (rows: Space[]) =>
+    rowsInKeyOrder(MEMBER_HOME_SUGGESTED_SPACE_SLUGS, rows, (row) => row.slug);
 
-  function pick(pinnedRows: Space[], fillRows: Space[], limit = 3) {
-    const readFill = vi.fn(async () => fillRows);
-    const result = pinThenFill({
-      pinned: MEMBER_HOME_PINNED_SPACE_SLUGS,
-      limit,
-      keyOf: (space) => space.slug,
-      readPinned: async () => pinnedRows,
-      readFill,
-    });
-    return { result, readFill };
-  }
-
-  it('lists Hypha Collective, Hypha Flywheel (a sub-space) and Hypha Energy in that order', async () => {
-    const { result, readFill } = pick(
-      [energy, flywheel, collective],
-      [other(987_654_321)],
-    );
-    expect(await result).toEqual([collective, flywheel, energy]);
-    expect(readFill).not.toHaveBeenCalled();
-  });
-
-  it('fills a missing pinned space from the ranked list', async () => {
-    const { result, readFill } = pick(
-      [energy, collective],
-      [other(987_654_321), other(987_654_322)],
-    );
-    expect((await result).map((space) => space.slug)).toEqual([
-      'hypha-collective',
-      'hypha-energy',
-      'ranked-space-987654321',
-    ]);
-    expect(readFill).toHaveBeenCalledWith(1);
-  });
-
-  it('does not list a space twice when the ranked list repeats one', async () => {
-    const { result } = pick(
-      [collective],
-      [collective, other(987_654_321), other(987_654_321), other(987_654_322)],
-    );
-    expect((await result).map((space) => space.id)).toEqual([
-      94, 987_654_321, 987_654_322,
+  it('lists Hypha Platform, Hypha Energy and Hypha Flywheel in that order, however they were read', () => {
+    expect(inOrder([flywheel, platform, energy])).toEqual([
+      platform,
+      energy,
+      flywheel,
     ]);
   });
 
-  it('uses the ranked list alone when no pinned space exists', async () => {
-    const { result, readFill } = pick(
-      [],
-      [other(987_654_321), other(987_654_322), other(987_654_323)],
-    );
-    expect((await result).map((space) => space.id)).toEqual([
-      987_654_321, 987_654_322, 987_654_323,
-    ]);
-    expect(readFill).toHaveBeenCalledWith(3);
+  it('leaves out a suggested space that was not read, and puts nothing in its place', () => {
+    expect(inOrder([flywheel, platform])).toEqual([platform, flywheel]);
+    expect(inOrder([])).toEqual([]);
   });
 
-  it('keeps the pinned order within a smaller limit', async () => {
-    const { result, readFill } = pick([energy, flywheel, collective], [], 2);
-    expect(await result).toEqual([collective, flywheel]);
-    expect(readFill).not.toHaveBeenCalled();
+  it('never lists a space that is not one of the three', () => {
+    const other: Space = { id: 987_654_324, slug: 'hypha-collective' };
+    expect(inOrder([other, energy])).toEqual([energy]);
   });
 
-  it('reads nothing for a limit of 0', async () => {
-    const readPinned = vi.fn(async () => [collective]);
-    const readFill = vi.fn(async () => [other(987_654_321)]);
-    await expect(
-      pinThenFill({
-        pinned: MEMBER_HOME_PINNED_SPACE_SLUGS,
-        limit: 0,
-        keyOf: (space: Space) => space.slug,
-        readPinned,
-        readFill,
-      }),
-    ).resolves.toEqual([]);
-    expect(readPinned).not.toHaveBeenCalled();
-    expect(readFill).not.toHaveBeenCalled();
+  it('lists a space once when it was read twice', () => {
+    expect(inOrder([energy, { ...energy }])).toEqual([energy]);
   });
 });
 

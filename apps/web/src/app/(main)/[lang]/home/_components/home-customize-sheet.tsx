@@ -58,6 +58,11 @@ export function useHomeWidgetText() {
           title: t('widgetSignals'),
           description: t('widgetSignalsDescription'),
         };
+      case 'spaces-for-you':
+        return {
+          title: t('widgetSpaces'),
+          description: t('widgetSpacesDescription'),
+        };
       case 'my-wallet':
         return {
           title: t('widgetWallet'),

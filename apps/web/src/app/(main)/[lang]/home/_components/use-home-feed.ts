@@ -327,27 +327,23 @@ export function useHomeFeed() {
   };
 }
 
-/** Spaces outside the viewer's spaces, for the new-member Home. */
-export function useHomeRecommendations({
-  enabled,
-  spaces = 3,
-}: {
-  enabled: boolean;
-  spaces?: number;
-}) {
+/**
+ * The spaces Home suggests, without the ones the viewer is a member of. Keyed
+ * by member, so another account signing in here reads its own.
+ */
+export function useHomeRecommendations({ enabled }: { enabled: boolean }) {
   const { memberId, ready, jwtRef } = useHomeToken();
   const key =
     enabled && ready
-      ? (['/api/v1/people/me/home/recommendations', memberId, spaces] as const)
+      ? (['/api/v1/people/me/home/recommendations', memberId] as const)
       : null;
   const { data, error, isLoading, mutate } = useSWR<MemberHomeRecommendations>(
     key,
     async () => {
       const token = jwtRef.current;
       if (!token) throw new Error('Access token not ready');
-      const params = new URLSearchParams({ spaces: String(spaces) });
       return fetchWithToken<MemberHomeRecommendations>(
-        `/api/v1/people/me/home/recommendations?${params.toString()}`,
+        '/api/v1/people/me/home/recommendations',
         token,
       );
     },

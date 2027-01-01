@@ -148,7 +148,6 @@ export function useHomeGate(lang: Locale) {
     markVoted,
     saveLayout,
     greetingName,
-    personSlug: feed?.person.slug ?? person?.slug ?? null,
   };
 }
 

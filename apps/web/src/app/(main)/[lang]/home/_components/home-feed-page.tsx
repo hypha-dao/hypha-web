@@ -15,6 +15,7 @@ import {
   filterMemberHomeBySpaces,
   memberHomeAdventures,
   memberHomeCallsThisWeek,
+  memberHomeSuggestedSpaceSlugs,
   type MemberHomeConnection,
   type MemberHomeFeed,
   type MemberHomeProposal,
@@ -31,7 +32,6 @@ import { CALLS_ID, HomeCallsWidget } from './home-calls';
 import { HomeCustomizeSheet } from './home-customize-sheet';
 import { HomeDraftsWidget } from './home-drafts';
 import { HOME_MENTIONS_LOADING, useHomeMentions } from './home-mentions-loader';
-import { HomeNewUser } from './home-new-user';
 import { HomePlatformWidget } from './home-platform';
 import { HomeProposalModal } from './home-proposal-modal';
 import {
@@ -43,6 +43,7 @@ import {
 } from './home-shell';
 import { HomeSignalsWidget, RELEVANT_SIGNALS_ID } from './home-signals';
 import { HomeSpaceFilter } from './home-space-filter';
+import { HomeSpacesWidget } from './home-spaces';
 import { HOME_HEADING_FONT, HomeRowsSkeleton } from './home-ui';
 import { HomeWaitingWidget, WAITING_ON_YOU_ID } from './home-waiting';
 import { HomeWalletWidget } from './home-wallet';
@@ -149,9 +150,12 @@ function useHashTarget(ready: boolean) {
 }
 
 /**
- * The member Home below the greeting: the space filter, then the widgets the
- * member turned on, in their order, in the main column and the right rail.
- * A phone, and a desktop column too narrow for two, stack them in one column.
+ * Home below the greeting: the space filter, then the widgets the member
+ * turned on, in their order, in the main column and the right rail. A phone,
+ * and a desktop column too narrow for two, stack them in one column.
+ *
+ * A person in no space gets the same widgets, each with its own empty state,
+ * and no space filter: there is nothing to filter by.
  */
 export function HomeMemberSections({
   lang,
@@ -176,7 +180,19 @@ export function HomeMemberSections({
   const [spaces, setSpaces] = useState<ReadonlySet<string>>(() => new Set());
   const [signalSort, setSignalSort] = useHomeSignalSort();
   const grid = useRef<HTMLDivElement>(null);
-  const columns = resolveHomeColumns(layout, useHomeColumns(grid));
+  const placed = resolveHomeColumns(layout, useHomeColumns(grid));
+  // Spaces for you suggests the spaces the member is not in. In all of them,
+  // there is no such widget: it takes no place in a column.
+  const suggestedSpaces = useMemo(
+    () => memberHomeSuggestedSpaceSlugs(feed.spaces.map((space) => space.slug)),
+    [feed.spaces],
+  );
+  const onHome = (key: HomeWidgetKey) =>
+    key !== 'spaces-for-you' || suggestedSpaces.length > 0;
+  const columns = {
+    main: placed.main.filter(onHome),
+    rail: placed.rail.filter(onHome),
+  };
   const failed = new Set(feed.failed);
   // A space the member left is no longer a filter.
   const chosen = useMemo(() => {
@@ -279,6 +295,15 @@ export function HomeMemberSections({
             onClearSpaces={clearSpaces}
           />
         );
+      case 'spaces-for-you':
+        return (
+          <HomeSpacesWidget
+            key={key}
+            lang={lang}
+            slot={slot}
+            suggested={suggestedSpaces}
+          />
+        );
       case 'my-wallet':
         return (
           <HomeWalletWidget
@@ -320,12 +345,14 @@ export function HomeMemberSections({
   const showRail = columns.rail.length > 0;
   return (
     <>
-      <HomeSpaceFilter
-        lang={lang}
-        spaces={feed.spaces}
-        selected={chosen}
-        onChange={setSpaces}
-      />
+      {feed.spaces.length > 0 ? (
+        <HomeSpaceFilter
+          lang={lang}
+          spaces={feed.spaces}
+          selected={chosen}
+          onChange={setSpaces}
+        />
+      ) : null}
       <div
         ref={grid}
         className={cn(
@@ -408,9 +435,9 @@ function HomeSkeleton() {
 
 /**
  * Signed-in Home: the greeting, the space filter, and the widgets the member
- * arranged (Waiting on you, My adventures, My drafts, Latest signals, My
- * wallet, Calls, Across the platform). CUSTOMIZE HOME opens the layout sheet. A person in no space
- * gets the new-user Home (03), which has no layout to customize.
+ * arranged (Waiting on you, My adventures, My drafts, Latest signals, Spaces
+ * for you, My wallet, Calls, Across the platform). CUSTOMIZE HOME opens the
+ * layout sheet. A person in no space gets this same Home, from the start.
  */
 export function HomeFeedPage({ lang }: { lang: Locale }) {
   const tMember = useTranslations('MemberHome');
@@ -423,18 +450,15 @@ export function HomeFeedPage({ lang }: { lang: Locale }) {
     markVoted,
     saveLayout,
     greetingName,
-    personSlug,
   } = useHomeGate(lang);
   const greetingKey = useHomeGreetingKey();
   const name = greetingName || tMember('fallbackName');
-  const isNewUser = Boolean(feed && feed.spaces.length === 0);
-  const isMember = Boolean(feed) && !isNewUser;
   const [customizing, setCustomizing] = useState(false);
   const layout = useMemo(
     () => normalizeHomeLayout(feed?.homeLayout),
     [feed?.homeLayout],
   );
-  const { mentions, node: mentionsNode } = useHomeMentions(lang, isMember);
+  const { mentions, node: mentionsNode } = useHomeMentions(lang, Boolean(feed));
   useHashTarget(Boolean(feed));
 
   if (
@@ -458,11 +482,11 @@ export function HomeFeedPage({ lang }: { lang: Locale }) {
       <div className="flex min-w-0 flex-col gap-8">
         <HomeGreeting
           lang={lang}
-          title={isNewUser ? t('newUserGreeting', { name }) : greeting}
+          title={greeting}
           connections={connections}
           connectionsReady={Boolean(feed)}
           actions={
-            isMember ? (
+            feed ? (
               <Button
                 type="button"
                 variant="outline"
@@ -484,11 +508,6 @@ export function HomeFeedPage({ lang }: { lang: Locale }) {
         />
         {!feed ? (
           <HomeSkeleton />
-        ) : isNewUser ? (
-          <HomeNewUser
-            lang={lang}
-            personSlug={personSlug ?? feed.person.slug}
-          />
         ) : (
           <HomeMemberSections
             lang={lang}
@@ -501,7 +520,7 @@ export function HomeFeedPage({ lang }: { lang: Locale }) {
         )}
       </div>
       {mentionsNode}
-      {isMember ? (
+      {feed ? (
         <HomeCustomizeSheet
           open={customizing}
           onOpenChange={setCustomizing}

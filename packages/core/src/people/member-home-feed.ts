@@ -243,16 +243,28 @@ export type MemberHomeFeed = {
 };
 
 /**
- * Spaces a person in no space sees first under Spaces for you, in this order.
- * Hypha Flywheel is a sub-space of Hypha Collective.
+ * The spaces Home suggests under Spaces for you, in this order: Hypha
+ * Platform, Hypha Energy and Hypha Flywheel. Always these, and no others. A
+ * member is not shown the ones they already joined.
  */
-export const MEMBER_HOME_PINNED_SPACE_SLUGS = [
-  'hypha-collective',
-  'hypha-flywheel',
+export const MEMBER_HOME_SUGGESTED_SPACE_SLUGS = [
+  'hypha-platform',
   'hypha-energy',
+  'hypha-flywheel',
 ] as const;
 
-/** A space a new member could join. Discoverable, with members on chain. */
+/**
+ * The suggested spaces the member has not joined, in the suggested order.
+ * Empty once they are in all of them: Home then has no Spaces for you.
+ */
+export function memberHomeSuggestedSpaceSlugs(
+  joinedSlugs: Iterable<string>,
+): string[] {
+  const joined = new Set(joinedSlugs);
+  return MEMBER_HOME_SUGGESTED_SPACE_SLUGS.filter((slug) => !joined.has(slug));
+}
+
+/** A suggested space the member could join. Discoverable, with members on chain. */
 export type MemberHomeRecommendedSpace = {
   id: number;
   slug: string;
@@ -261,7 +273,6 @@ export type MemberHomeRecommendedSpace = {
   logo: MemberSpaceLogo;
   leadImage: string | null;
   memberCount: number;
-  openQuestCount: number;
 };
 
 export type MemberHomeRecommendations = {

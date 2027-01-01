@@ -12,6 +12,7 @@ import type {
   MemberHomeSignalFacets,
   MemberHomeSignalSort,
   MemberHomeSignalTimeFilter,
+  MemberHomeRecommendedSpace,
   MemberHomeSpace,
   MemberHomeTask,
 } from '@hypha-platform/core/member-home-feed';
@@ -516,6 +517,95 @@ export function homeWalletAssets() {
     homeWalletAsset('WETH', 0.5, 3000),
   ];
 }
+
+/** A card of Spaces for you. Hypha Energy unless the test says otherwise. */
+export function homeSuggestedSpace(
+  overrides: Partial<MemberHomeRecommendedSpace> = {},
+) {
+  return {
+    id: 658,
+    slug: 'hypha-energy',
+    title: 'Hypha Energy',
+    description: 'Renewable energy communities.',
+    logo,
+    leadImage: null,
+    memberCount: 36,
+    ...overrides,
+  } satisfies MemberHomeRecommendedSpace;
+}
+
+/** The three spaces Home suggests, as the server lists them to a person in none. */
+export function homeSuggestedSpaces(): MemberHomeRecommendedSpace[] {
+  return [
+    homeSuggestedSpace({
+      id: 657,
+      slug: 'hypha-platform',
+      title: 'Hypha Platform',
+      description: 'Build anything, together.',
+      memberCount: 30,
+    }),
+    homeSuggestedSpace(),
+    homeSuggestedSpace({
+      id: 844,
+      slug: 'hypha-flywheel',
+      title: 'Hypha Flywheel',
+      description: 'Every contribution builds collective value.',
+      memberCount: 25,
+    }),
+  ];
+}
+
+type SuggestionsState = {
+  /** What the server answers. */
+  spaces: MemberHomeRecommendedSpace[];
+  /** True while it has not answered. */
+  pending: boolean;
+  error: unknown;
+  /** Whether each render asked at all. */
+  asked: boolean[];
+  retried: number;
+};
+
+/** What Spaces for you reads in a test. Reset with `resetHomeSuggestions`. */
+export const homeSuggestions: SuggestionsState = {
+  spaces: [],
+  pending: false,
+  error: null,
+  asked: [],
+  retried: 0,
+};
+
+export function resetHomeSuggestions(
+  overrides: Partial<SuggestionsState> = {},
+) {
+  Object.assign(homeSuggestions, {
+    spaces: homeSuggestedSpaces(),
+    pending: false,
+    error: null,
+    asked: [],
+    retried: 0,
+    ...overrides,
+  });
+}
+
+/** `useHomeRecommendations` of `../use-home-feed`, answering from `homeSuggestions`. */
+export const homeUseRecommendationsStubs = {
+  useHomeRecommendations: ({ enabled }: { enabled: boolean }) => {
+    homeSuggestions.asked.push(enabled);
+    const answered =
+      enabled && !homeSuggestions.pending && !homeSuggestions.error;
+    return {
+      recommendations: answered
+        ? { spaces: homeSuggestions.spaces }
+        : undefined,
+      error: enabled ? homeSuggestions.error : null,
+      isLoading: enabled && homeSuggestions.pending,
+      retry: () => {
+        homeSuggestions.retried += 1;
+      },
+    };
+  },
+};
 
 type WalletState = {
   /** The signed-in profile: undefined while it loads, as `useMe` gives it. */

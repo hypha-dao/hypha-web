@@ -30,10 +30,13 @@ import {
   homeSignal,
   homeSignals,
   homeSpace,
+  homeSuggestedSpaces,
+  homeSuggestions,
   homeTask,
   homeWallet,
   resetHomeDrafts,
   resetHomeSignals,
+  resetHomeSuggestions,
   resetHomeWallet,
   translate,
 } from './home-test-utils';
@@ -148,7 +151,6 @@ vi.mock('../home-shell', () => ({
     saveLayout: (layout: unknown) =>
       gate.saveLayout ? gate.saveLayout(layout) : Promise.resolve(),
     greetingName: 'Vlad',
-    personSlug: 'vlad',
   }),
   useHomeGreetingKey: () => 'greetingAfternoon',
   HomeShell: ({ children }: { children: React.ReactNode }) => (
@@ -188,27 +190,10 @@ vi.mock('../home-proposal-modal', () => ({
     return <div data-testid="home-proposal-modal">{documentSlug}</div>;
   },
 }));
-vi.mock('../use-home-feed', () => ({
-  useHomeRecommendations: () => ({
-    recommendations: {
-      spaces: [
-        {
-          id: 801,
-          slug: 'commons-finance-lab',
-          title: 'Commons Finance Lab',
-          description: 'Shared treasuries.',
-          logo: null,
-          leadImage: null,
-          memberCount: 27,
-          openQuestCount: 4,
-        },
-      ],
-    },
-    error: null,
-    isLoading: false,
-    retry: () => undefined,
-  }),
-}));
+vi.mock(
+  '../use-home-feed',
+  async () => (await import('./home-test-utils')).homeUseRecommendationsStubs,
+);
 
 import { HomeFeedPage } from '../home-feed-page';
 
@@ -298,6 +283,7 @@ describe('HomeFeedPage', () => {
     resetHomeWallet();
     resetHomeSignals();
     resetHomeDrafts();
+    resetHomeSuggestions();
   });
   afterEach(() => {
     cleanup();
@@ -306,7 +292,7 @@ describe('HomeFeedPage', () => {
   });
 
   describe('layout', () => {
-    it('renders the default layout: four widgets in the main column, My wallet on top of Calls in the rail', () => {
+    it('renders the default layout: five widgets in the main column, My wallet on top of Calls in the rail', () => {
       render(<HomeFeedPage lang="en" />);
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
         'greetingAfternoon:{"name":"Vlad"}',
@@ -317,6 +303,7 @@ describe('HomeFeedPage', () => {
         'my-adventures',
         'my-drafts',
         'relevant-signals',
+        'spaces-for-you',
       ]);
       expect(widgetsIn('home-rail-column')).toEqual([
         'my-wallet',
@@ -333,6 +320,7 @@ describe('HomeFeedPage', () => {
         'my-adventures',
         'my-drafts',
         'relevant-signals',
+        'spaces-for-you',
         'my-wallet',
         'calls',
         'across-the-platform',
@@ -361,6 +349,7 @@ describe('HomeFeedPage', () => {
         'my-wallet',
         'calls',
         'across-the-platform',
+        'spaces-for-you',
       ]);
       expect(widgetsIn('home-rail-column')).toEqual(['waiting-on-you']);
       expect(screen.queryByTestId('home-widget-relevant-signals')).toBeNull();
@@ -375,7 +364,7 @@ describe('HomeFeedPage', () => {
       render(<HomeFeedPage lang="en" />);
       expect(columns()).toBe('one');
       expect(screen.queryByTestId('home-rail-column')).toBeNull();
-      expect(widgetsIn('home-main-column')).toHaveLength(7);
+      expect(widgetsIn('home-main-column')).toHaveLength(8);
     });
 
     it('drops the rail when every rail widget is hidden', () => {
@@ -392,6 +381,7 @@ describe('HomeFeedPage', () => {
         'my-adventures',
         'my-drafts',
         'relevant-signals',
+        'spaces-for-you',
       ]);
     });
 
@@ -419,6 +409,7 @@ describe('HomeFeedPage', () => {
         'my-adventures',
         'my-drafts',
         'relevant-signals',
+        'spaces-for-you',
       ]);
       // A rail widget is laid out for the full width when it stacks.
       expect(widget('calls').getAttribute('data-home-slot')).toBe('main');
@@ -440,6 +431,7 @@ describe('HomeFeedPage', () => {
         'my-adventures',
         'my-drafts',
         'relevant-signals',
+        'spaces-for-you',
         'my-wallet',
         'calls',
         'across-the-platform',
@@ -465,6 +457,7 @@ describe('HomeFeedPage', () => {
         'my-adventures',
         'my-drafts',
         'relevant-signals',
+        'spaces-for-you',
       ]);
       cleanup();
       setLayout({ order: ['retired-widget'], rail: ['nope'] });
@@ -474,6 +467,7 @@ describe('HomeFeedPage', () => {
         'my-adventures',
         'my-drafts',
         'relevant-signals',
+        'spaces-for-you',
         'my-wallet',
         'calls',
         'across-the-platform',
@@ -488,6 +482,7 @@ describe('HomeFeedPage', () => {
           'my-adventures',
           'my-drafts',
           'relevant-signals',
+          'spaces-for-you',
           'my-wallet',
           'calls',
           'across-the-platform',
@@ -547,12 +542,11 @@ describe('HomeFeedPage', () => {
       ]);
     });
 
-    it('is not offered on the new-user Home', () => {
+    it('is offered to a person in no space too', () => {
       gate.feed = homeFeed({ spaces: [] });
       render(<HomeFeedPage lang="en" />);
-      expect(screen.queryByTestId('home-customize-open')).toBeNull();
-      expect(screen.queryByTestId('home-space-filter')).toBeNull();
-      expect(mentions.enabled.every((enabled) => enabled === false)).toBe(true);
+      fireEvent.click(screen.getByTestId('home-customize-open'));
+      expect(screen.getByTestId('home-customize-sheet')).toBeTruthy();
     });
   });
 
@@ -808,6 +802,7 @@ describe('HomeFeedPage', () => {
           'my-adventures',
           'my-drafts',
           'relevant-signals',
+          'spaces-for-you',
           'my-wallet',
           'calls',
           'across-the-platform',
@@ -1041,16 +1036,14 @@ describe('HomeFeedPage', () => {
       ]);
     });
 
-    it('shows one empty card, with Browse quests still marked as coming', () => {
+    it('shows one empty line, with no Browse quests and nothing marked as coming', () => {
       gate.feed = homeFeed({ quests: [], milestones: [], tasks: [] });
       render(<HomeFeedPage lang="en" />);
       const adventures = widget('my-adventures');
       expect(
         within(adventures).getByTestId('home-adventures-empty').textContent,
-      ).toContain('adventuresEmpty');
-      expect(
-        within(adventures).getByTestId('home-coming-soon').textContent,
-      ).toBe('browseQuestsComingSoon');
+      ).toBe('adventuresEmpty');
+      expect(screen.queryByTestId('home-coming-soon')).toBeNull();
       expect(
         within(adventures)
           .queryAllByRole('link')
@@ -1100,6 +1093,7 @@ describe('HomeFeedPage', () => {
         'my-adventures',
         'my-drafts',
         'relevant-signals',
+        'spaces-for-you',
         'my-wallet',
         'calls',
         'across-the-platform',
@@ -1131,6 +1125,7 @@ describe('HomeFeedPage', () => {
       expect(widgetsIn('home-main-column')).toEqual([
         'relevant-signals',
         'waiting-on-you',
+        'spaces-for-you',
         'my-wallet',
         'across-the-platform',
       ]);
@@ -1144,6 +1139,7 @@ describe('HomeFeedPage', () => {
         'my-adventures',
         'my-drafts',
         'waiting-on-you',
+        'spaces-for-you',
         'my-wallet',
         'across-the-platform',
       ]);
@@ -1239,7 +1235,7 @@ describe('HomeFeedPage', () => {
       expect(
         within(widget('my-drafts')).getByRole('alert').textContent,
       ).toContain('couldNotLoad:{"section":"sectionDrafts"}');
-      expect(sectionIds()).toHaveLength(7);
+      expect(sectionIds()).toHaveLength(8);
       expect(screen.getAllByTestId('home-proposal-row')).toHaveLength(1);
       expect(titlesIn('my-adventures').length).toBeGreaterThan(0);
     });
@@ -1458,6 +1454,7 @@ describe('HomeFeedPage', () => {
         'relevant-signals',
         'waiting-on-you',
         'my-drafts',
+        'spaces-for-you',
       ]);
       expect(widgetsIn('home-rail-column')).toEqual([
         'across-the-platform',
@@ -1494,6 +1491,7 @@ describe('HomeFeedPage', () => {
         'my-adventures',
         'my-drafts',
         'relevant-signals',
+        'spaces-for-you',
         'my-wallet',
         'calls',
         'across-the-platform',
@@ -1636,53 +1634,222 @@ describe('HomeFeedPage', () => {
     }
   });
 
-  it('shows the new-user Home (03) to a person in no space', () => {
-    gate.feed = homeFeed({
-      spaces: [],
-      proposals: [],
-      calls: [],
-      quests: [],
+  describe('a person in no space', () => {
+    const newcomer = () =>
+      homeFeed({
+        spaces: [],
+        proposals: [],
+        calls: [],
+        quests: [],
+        milestones: [],
+        tasks: [],
+        chatSpaceSlug: null,
+      });
+
+    beforeEach(() => {
+      gate.feed = newcomer();
+      resetHomeSignals({ signals: [] });
+      resetHomeDrafts({ drafts: [] });
     });
-    render(<HomeFeedPage lang="en" />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'newUserGreeting:{"name":"Vlad"}',
-    );
-    expect(sectionIds()).toEqual(['spaces-for-you', 'quests-for-you']);
-    const steps = screen.getAllByTestId('home-getting-started-step');
-    expect(
-      steps.map(
-        (step) => step.querySelector('a')?.getAttribute('href') ?? null,
-      ),
-    ).toEqual(['/en/profile/vlad/edit', '/en/network', null]);
-    expect(steps[2]?.textContent).toContain('stepQuestsTitle');
-    expect(within(steps[2]!).getByTestId('home-coming-soon').textContent).toBe(
-      'comingSoon',
-    );
-    expect(
-      screen.getByText('Commons Finance Lab', { selector: 'h3' }),
-    ).toBeTruthy();
-    expect(document.body.textContent).not.toContain('callsTitle');
-    expect(screen.queryByTestId('home-widgets')).toBeNull();
+
+    it('gets the regular Home at once: the same greeting and every widget', () => {
+      render(<HomeFeedPage lang="en" />);
+      // The greeting every member gets, not "Welcome to Hypha".
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+        'greetingAfternoon:{"name":"Vlad"}',
+      );
+      expect(columns()).toBe('two');
+      expect(widgetsIn('home-main-column')).toEqual([
+        'waiting-on-you',
+        'my-adventures',
+        'my-drafts',
+        'relevant-signals',
+        'spaces-for-you',
+      ]);
+      expect(widgetsIn('home-rail-column')).toEqual([
+        'my-wallet',
+        'calls',
+        'across-the-platform',
+      ]);
+    });
+
+    it('shows each widget with its one-line explanation and its own empty state', () => {
+      render(<HomeFeedPage lang="en" />);
+      const says = (key: string) => widget(key).textContent ?? '';
+      expect(says('waiting-on-you')).toContain('waitingSubtitle');
+      expect(says('waiting-on-you')).toContain('waitingEmpty');
+      expect(says('my-adventures')).toContain('adventuresSubtitle');
+      expect(
+        within(widget('my-adventures')).getByTestId('home-adventures-empty')
+          .textContent,
+      ).toBe('adventuresEmpty');
+      // The My drafts explanation Vlad asked for stays.
+      expect(says('my-drafts')).toContain('draftsSubtitle');
+      expect(
+        within(widget('my-drafts')).getByTestId('home-drafts-empty')
+          .textContent,
+      ).toBe('draftsEmpty');
+      expect(says('relevant-signals')).toContain('relevantSignalsSubtitle');
+      expect(says('relevant-signals')).toContain('signalsEmpty');
+      expect(says('calls')).toContain('callsSubtitle');
+      expect(says('calls')).toContain('callsWidgetEmpty');
+      expect(says('across-the-platform')).toContain('platformSubtitle');
+      expect(says('across-the-platform')).toContain('platformEmpty');
+      expect(widget('my-wallet')).toBeTruthy();
+    });
+
+    it('has no getting-started cards, no Quests for you and nothing marked as coming', () => {
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryAllByTestId('home-getting-started-step')).toEqual([]);
+      expect(screen.queryByTestId('home-coming-soon')).toBeNull();
+      expect(sectionIds()).not.toContain('quests-for-you');
+      const page = document.body.textContent ?? '';
+      for (const gone of [
+        'newUserGreeting',
+        'gettingStarted',
+        'stepProfileTitle',
+        'stepSpaceTitle',
+        'stepQuestsTitle',
+        'questsForYou',
+        'questsComingSoonTitle',
+        'comingSoon',
+        'ComingSoon',
+      ]) {
+        expect(page).not.toContain(gone);
+      }
+    });
+
+    it('is suggested the three spaces, in order, under Spaces for you', () => {
+      render(<HomeFeedPage lang="en" />);
+      const spaces = widget('spaces-for-you');
+      expect(
+        within(spaces).getByRole('heading', { level: 2 }).textContent,
+      ).toBe('spacesForYou:{"count":3}');
+      expect(
+        within(spaces)
+          .getAllByRole('heading', { level: 3 })
+          .map((title) => title.textContent),
+      ).toEqual(['Hypha Platform', 'Hypha Energy', 'Hypha Flywheel']);
+    });
+
+    it('has no space filter, and can customize Home', () => {
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-space-filter')).toBeNull();
+      expect(screen.getByTestId('home-customize-open')).toBeTruthy();
+    });
+
+    it('has its mentions read, like every member', () => {
+      render(<HomeFeedPage lang="en" />);
+      expect(mentions.enabled.length).toBeGreaterThan(0);
+      expect(mentions.enabled.every(Boolean)).toBe(true);
+    });
   });
 
-  it('shows Quests for you as Coming soon on 03, with no quest cards or links', () => {
-    gate.feed = homeFeed({
-      spaces: [],
-      proposals: [],
-      calls: [],
-      quests: [],
+  describe('Spaces for you', () => {
+    const joined = (...slugs: string[]) =>
+      homeFeed({
+        spaces: slugs.map((slug, index) =>
+          homeSpace({ id: 900 + index, slug, title: slug }),
+        ),
+      });
+    const suggested = () =>
+      within(widget('spaces-for-you'))
+        .getAllByRole('heading', { level: 3 })
+        .map((title) => title.textContent);
+
+    it('leaves out the space the member is in and suggests the other two', () => {
+      // The default member of these tests is in Hypha Platform.
+      render(<HomeFeedPage lang="en" />);
+      expect(suggested()).toEqual(['Hypha Energy', 'Hypha Flywheel']);
+      expect(
+        within(widget('spaces-for-you')).getByRole('heading', { level: 2 })
+          .textContent,
+      ).toBe('spacesForYou:{"count":2}');
     });
-    render(<HomeFeedPage lang="en" />);
-    const heading = screen.getByRole('heading', {
-      level: 2,
-      name: 'questsForYou',
+
+    it('suggests all three to a member of other spaces only', () => {
+      gate.feed = joined('vault-test', 'space-q');
+      render(<HomeFeedPage lang="en" />);
+      expect(suggested()).toEqual([
+        'Hypha Platform',
+        'Hypha Energy',
+        'Hypha Flywheel',
+      ]);
     });
-    const section = heading.closest('section')!;
-    expect(within(section).getByText('questsComingSoonTitle')).toBeTruthy();
-    expect(within(section).getByTestId('home-coming-soon').textContent).toBe(
-      'comingSoon',
-    );
-    expect(within(section).queryAllByRole('link')).toHaveLength(0);
+
+    it('is not on Home once the member is in all three, and is not asked for', () => {
+      gate.feed = joined(
+        'hypha-flywheel',
+        'space-q',
+        'hypha-platform',
+        'hypha-energy',
+      );
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-widget-spaces-for-you')).toBeNull();
+      expect(sectionIds()).not.toContain('spaces-for-you');
+      expect(homeSuggestions.asked).toEqual([]);
+      // The other widgets keep their columns.
+      expect(widgetsIn('home-main-column')).toEqual([
+        'waiting-on-you',
+        'my-adventures',
+        'my-drafts',
+        'relevant-signals',
+      ]);
+    });
+
+    it('does not count as a widget that is on, for a member of all three who hid the rest', () => {
+      gate.feed = {
+        ...joined('hypha-flywheel', 'hypha-platform', 'hypha-energy'),
+        homeLayout: {
+          order: null,
+          hidden: [
+            'waiting-on-you',
+            'my-adventures',
+            'my-drafts',
+            'relevant-signals',
+            'my-wallet',
+            'calls',
+            'across-the-platform',
+          ],
+          rail: null,
+          hiddenMobile: [],
+        },
+      };
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.getByTestId('home-all-hidden')).toBeTruthy();
+      expect(screen.queryByTestId('home-main-column')).toBeNull();
+    });
+
+    it('never suggests a space the server lists but the member has joined', () => {
+      // Right after joining: the member's spaces are newer than the answer.
+      gate.feed = joined('hypha-energy');
+      resetHomeSuggestions({ spaces: homeSuggestedSpaces() });
+      render(<HomeFeedPage lang="en" />);
+      expect(suggested()).toEqual(['Hypha Platform', 'Hypha Flywheel']);
+    });
+
+    it('moves to the rail and can be hidden, like any widget', () => {
+      setLayout({
+        order: null,
+        hidden: [],
+        rail: ['spaces-for-you'],
+        hiddenMobile: [],
+      });
+      render(<HomeFeedPage lang="en" />);
+      expect(widgetsIn('home-rail-column')).toEqual(['spaces-for-you']);
+      expect(widget('spaces-for-you').getAttribute('data-home-slot')).toBe(
+        'rail',
+      );
+      cleanup();
+      setLayout({
+        order: null,
+        hidden: ['spaces-for-you'],
+        rail: null,
+        hiddenMobile: [],
+      });
+      render(<HomeFeedPage lang="en" />);
+      expect(screen.queryByTestId('home-widget-spaces-for-you')).toBeNull();
+    });
   });
 
   it('hands a signed-out visitor to the gate instead of Home', () => {

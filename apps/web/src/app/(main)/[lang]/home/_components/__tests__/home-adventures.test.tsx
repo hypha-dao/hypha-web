@@ -272,7 +272,7 @@ describe('HomeAdventuresWidget filters', () => {
     );
   });
 
-  it('keeps the empty widget as it was, with the filters above it', () => {
+  it('shows the empty line alone under the filters, with nothing marked as coming', () => {
     render(widget({ quests: [], milestones: [], tasks: [] }));
     expect(screen.getAllByRole('tab').map((item) => item.textContent)).toEqual([
       'filterAll(0)',
@@ -281,10 +281,8 @@ describe('HomeAdventuresWidget filters', () => {
       'kindTask(0)',
     ]);
     const empty = screen.getByTestId('home-adventures-empty');
-    expect(empty.textContent).toContain('adventuresEmpty');
-    expect(within(empty).getByTestId('home-coming-soon').textContent).toBe(
-      'browseQuestsComingSoon',
-    );
+    expect(empty.textContent).toBe('adventuresEmpty');
+    expect(screen.queryByTestId('home-coming-soon')).toBeNull();
   });
 
   it('offers to clear the space filter when it leaves a kind with nothing', () => {

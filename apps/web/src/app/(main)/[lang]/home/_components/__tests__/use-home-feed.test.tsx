@@ -63,7 +63,7 @@ describe('useHomeRecommendations', () => {
     vi.unstubAllGlobals();
   });
 
-  it("asks the API for spaces only, outside the viewer's own", async () => {
+  it('asks the API for the suggested spaces, and says nothing about which', async () => {
     const fetchMock = vi.fn(async () => Response.json({ spaces: [] }));
     vi.stubGlobal('fetch', fetchMock);
     renderHook(() => useHomeRecommendations({ enabled: true }), { wrapper });
@@ -73,8 +73,76 @@ describe('useHomeRecommendations', () => {
       'http://localhost',
     );
     expect(url.pathname).toBe('/api/v1/people/me/home/recommendations');
-    expect([...url.searchParams.keys()]).toEqual(['spaces']);
-    expect(url.searchParams.get('spaces')).toBe('3');
+    // The server knows the three spaces and the caller's own: nothing is sent.
+    expect([...url.searchParams.keys()]).toEqual([]);
+  });
+
+  it('gives the member who signs in next nothing of what the member before was suggested', async () => {
+    const A = 'did:privy:member-a';
+    const B = 'did:privy:member-b';
+    const energy = { id: 658, slug: 'hypha-energy', title: 'Hypha Energy' };
+    const flywheel = { id: 844, slug: 'hypha-flywheel', title: 'Flywheel' };
+    let answerB: (response: Response) => void = () => undefined;
+    const fetchMock = vi.fn(
+      async (_url: unknown, init?: { headers?: Record<string, string> }) =>
+        init?.headers?.Authorization === 'Bearer token-a'
+          ? Response.json({ spaces: [energy] })
+          : new Promise<Response>((resolve) => {
+              answerB = resolve;
+            }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    auth.memberId = A;
+    auth.jwt = 'token-a';
+    try {
+      const { result, rerender } = renderHook(
+        () => useHomeRecommendations({ enabled: true }),
+        { wrapper },
+      );
+      await waitFor(() =>
+        expect(result.current.recommendations?.spaces).toEqual([energy]),
+      );
+
+      // B signs in on the same page; B's own answer has not arrived.
+      auth.memberId = B;
+      auth.jwt = 'token-b';
+      rerender();
+      expect(result.current.recommendations).toBeUndefined();
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(result.current.recommendations).toBeUndefined();
+
+      await act(async () => {
+        answerB(Response.json({ spaces: [flywheel] }));
+      });
+      await waitFor(() =>
+        expect(result.current.recommendations?.spaces).toEqual([flywheel]),
+      );
+    } finally {
+      auth.memberId = 'did:privy:sentinel-member';
+      auth.jwt = 'sentinel-token-987654321';
+    }
+  });
+
+  it('asks for nothing, and has nothing, from the moment a sign-out starts', async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ spaces: [{ id: 658, slug: 'hypha-energy' }] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const { result, rerender } = renderHook(
+        () => useHomeRecommendations({ enabled: true }),
+        { wrapper },
+      );
+      await waitFor(() =>
+        expect(result.current.recommendations?.spaces).toHaveLength(1),
+      );
+      auth.loggingOut = true;
+      rerender();
+      expect(result.current.recommendations).toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      auth.loggingOut = false;
+    }
   });
 });
 
