@@ -673,6 +673,37 @@ export const MEMBER_HOME_ADVENTURE_KINDS = [
 export type MemberHomeAdventureKind =
   (typeof MEMBER_HOME_ADVENTURE_KINDS)[number];
 
+/**
+ * How many quests, milestones and tasks the Home feed carries, of each. Home
+ * shows the first few. My adventures in full reads the whole list on its own
+ * when one has reached this length.
+ */
+export const MEMBER_HOME_ADVENTURE_FEED_LIMIT = 200;
+
+/**
+ * The lists of the feed that can be cut short: each is as long as the feed
+ * carries, so there can be more than it holds.
+ */
+export function memberHomeAdventuresCutShort(
+  feed: Pick<MemberHomeFeed, MemberHomeAdventureKind>,
+): MemberHomeAdventureKind[] {
+  return MEMBER_HOME_ADVENTURE_KINDS.filter(
+    (kind) => feed[kind].length >= MEMBER_HOME_ADVENTURE_FEED_LIMIT,
+  );
+}
+
+/**
+ * Every quest the viewer is part of, every open milestone they are
+ * responsible for and every open task assigned to them: the lists of the
+ * feed, whole. `failed` names a list that could not be read whole.
+ */
+export type MemberHomeAdventureDirectory = {
+  quests: MemberHomeQuest[];
+  milestones: MemberHomeMilestone[];
+  tasks: MemberHomeTask[];
+  failed: MemberHomeAdventureKind[];
+};
+
 export type MemberHomeAdventures = {
   quests: MemberHomeQuest[];
   milestones: MemberHomeMilestone[];

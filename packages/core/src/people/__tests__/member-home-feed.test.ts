@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   MEMBER_HOME_SIGNAL_ACTIVITY_DAYS,
+  MEMBER_HOME_ADVENTURE_FEED_LIMIT,
   MEMBER_HOME_SUGGESTED_SPACE_SLUGS,
+  memberHomeAdventuresCutShort,
   memberHomeSuggestedSpaceSlugs,
   MEMBER_HOME_SIGNAL_DAYS,
   MEMBER_HOME_SIGNAL_PAGE_MAX,
@@ -197,6 +199,31 @@ describe('the spaces Home suggests', () => {
     const first = memberHomeSuggestedSpaceSlugs([]);
     first.pop();
     expect(memberHomeSuggestedSpaceSlugs([])).toHaveLength(3);
+  });
+});
+
+describe('memberHomeAdventuresCutShort', () => {
+  const list = (length: number) =>
+    Array.from({ length }, () => ({})) as never[];
+
+  it('names no list of a feed that holds less than it carries', () => {
+    expect(
+      memberHomeAdventuresCutShort({
+        quests: list(3),
+        milestones: list(0),
+        tasks: list(MEMBER_HOME_ADVENTURE_FEED_LIMIT - 1),
+      }),
+    ).toEqual([]);
+  });
+
+  it('names each list that is as long as the feed carries, in the order of the groups', () => {
+    expect(
+      memberHomeAdventuresCutShort({
+        quests: list(MEMBER_HOME_ADVENTURE_FEED_LIMIT),
+        milestones: list(12),
+        tasks: list(MEMBER_HOME_ADVENTURE_FEED_LIMIT),
+      }),
+    ).toEqual(['quests', 'tasks']);
   });
 });
 

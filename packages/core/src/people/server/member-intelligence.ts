@@ -573,14 +573,28 @@ export async function proposalIdsAlreadyVoted(
   address: string | null | undefined,
   proposalIds: number[],
 ): Promise<Set<number>> {
+  return (await readProposalVotes(address, proposalIds)).voted;
+}
+
+/**
+ * On-chain votes this wallet has already cast, with the proposals whose vote
+ * could not be read (`unread`): for a caller that must not take an unread
+ * vote for "not voted".
+ */
+export async function readProposalVotes(
+  address: string | null | undefined,
+  proposalIds: number[],
+): Promise<{ voted: Set<number>; unread: Set<number> }> {
+  const voted = new Set<number>();
+  const unread = new Set<number>();
   const voter = address?.trim();
   const ids = [...new Set(proposalIds)].filter(
     (id) => Number.isInteger(id) && id > 0,
   );
-  if (!voter || !isAddress(voter) || ids.length === 0) return new Set();
+  if (!voter || !isAddress(voter) || ids.length === 0) return { voted, unread };
   const chainId = getGovernanceChainId();
   const contract = daoProposalsImplementationConfig.address[chainId];
-  if (!contract) return new Set();
+  if (!contract) return { voted, unread };
   const client = createGovernancePublicClient();
   const results = await client.multicall({
     allowFailure: true,
@@ -591,14 +605,13 @@ export async function proposalIdsAlreadyVoted(
       args: [BigInt(id), voter],
     })),
   });
-  const voted = new Set<number>();
   results.forEach((result, index) => {
-    if (result.status === 'success' && result.result === true) {
-      const id = ids[index];
-      if (id != null) voted.add(id);
-    }
+    const id = ids[index];
+    if (id == null) return;
+    if (result.status !== 'success') unread.add(id);
+    else if (result.result === true) voted.add(id);
   });
-  return voted;
+  return { voted, unread };
 }
 
 type ClosedProposalOutcome = {

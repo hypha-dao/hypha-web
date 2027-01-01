@@ -6,7 +6,11 @@ import {
   callOccurrencesInWindow,
   collectPages,
   memberHomeQuestsFromRows,
+  readEveryRow,
+  readProposalVotesTwice,
+  requireVotesRead,
   rowsInKeyOrder,
+  type ProposalVotesRead,
 } from '../member-home-feed-scan';
 
 function rows(offset: number, count: number) {
@@ -75,6 +79,177 @@ describe('collectPages', () => {
       keep: (page) => page,
     });
     expect(short).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when it stops at the page cap with rows still unread, and only then', async () => {
+    const truncated = vi.fn();
+    // Every page full: the cap is what stops the scan.
+    await collectPages({
+      pageSize: 5,
+      maxPages: 3,
+      readPage: async (offset, limit) => rows(offset, limit),
+      keep: (page) => page,
+      onTruncated: truncated,
+    });
+    expect(truncated).toHaveBeenCalledTimes(1);
+
+    // A short page ends the list: it was read whole.
+    truncated.mockClear();
+    await collectPages({
+      pageSize: 5,
+      maxPages: 3,
+      readPage: async (offset, limit) =>
+        rows(offset, limit).filter((row) => row < 12),
+      keep: (page) => page,
+      onTruncated: truncated,
+    });
+    expect(truncated).not.toHaveBeenCalled();
+
+    // The caller has enough: what is left unread is not missing.
+    await collectPages({
+      pageSize: 5,
+      maxPages: 1,
+      readPage: async (offset, limit) => rows(offset, limit),
+      keep: (page) => page,
+      enough: (kept) => kept.length >= 5,
+      onTruncated: truncated,
+    });
+    expect(truncated).not.toHaveBeenCalled();
+  });
+});
+
+describe('readEveryRow', () => {
+  const quest = (id: number) => ({ id, name: `Quest ${id}` });
+  /** `total` quests, newest id first, a page at a time. */
+  const reader = (total: number) =>
+    vi.fn(async ({ limit, offset }: { limit: number; offset: number }) =>
+      rows(offset, Math.max(0, Math.min(limit, total - offset))).map((index) =>
+        quest(total - index),
+      ),
+    );
+
+  it('reads past the first page, to the last row', async () => {
+    const readPage = reader(450);
+    const all = await readEveryRow({ pageSize: 200, maxPages: 50, readPage });
+    expect(all).toHaveLength(450);
+    expect(all[0]).toEqual(quest(450));
+    expect(all.at(-1)).toEqual(quest(1));
+    expect(readPage.mock.calls.map(([page]) => page)).toEqual([
+      { limit: 200, offset: 0 },
+      { limit: 200, offset: 200 },
+      { limit: 200, offset: 400 },
+    ]);
+  });
+
+  it('asks once for a list that fits the first page', async () => {
+    const readPage = reader(37);
+    expect(
+      await readEveryRow({ pageSize: 200, maxPages: 50, readPage }),
+    ).toHaveLength(37);
+    expect(readPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks once more for a list that is exactly one page, and finds nothing more', async () => {
+    const readPage = reader(200);
+    expect(
+      await readEveryRow({ pageSize: 200, maxPages: 50, readPage }),
+    ).toHaveLength(200);
+    expect(readPage).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a row once when it moved to a later page while the pages were read', async () => {
+    const all = await readEveryRow({
+      pageSize: 3,
+      maxPages: 5,
+      readPage: async ({ offset }) =>
+        offset === 0
+          ? [quest(9), quest(8), quest(7)]
+          : offset === 3
+          ? [quest(7), quest(6)]
+          : [],
+    });
+    expect(all.map((row) => row.id)).toEqual([9, 8, 7, 6]);
+  });
+
+  it('fails when the page cap is reached with rows still unread', async () => {
+    await expect(
+      readEveryRow({ pageSize: 10, maxPages: 3, readPage: reader(31) }),
+    ).rejects.toThrow('not read whole');
+    // One row under the cap ends on a short page: read whole.
+    await expect(
+      readEveryRow({ pageSize: 10, maxPages: 3, readPage: reader(29) }),
+    ).resolves.toHaveLength(29);
+  });
+});
+
+describe('readProposalVotesTwice', () => {
+  const answer = (voted: number[], unread: number[]): ProposalVotesRead => ({
+    voted: new Set(voted),
+    unread: new Set(unread),
+  });
+
+  it('answers the votes when every one was read, with one read', async () => {
+    const read = vi.fn(async () => answer([11, 13], []));
+    const votes = await readProposalVotesTwice([11, 12, 13], read);
+    expect([...votes.voted].sort()).toEqual([11, 13]);
+    expect(votes.unread.size).toBe(0);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledWith([11, 12, 13]);
+  });
+
+  it('asks again for the votes that were not read, and only for those', async () => {
+    const read = vi
+      .fn<[number[]], Promise<ProposalVotesRead>>()
+      .mockResolvedValueOnce(answer([11], [12, 14]))
+      // 12 was voted on after all; 14 was not.
+      .mockResolvedValueOnce(answer([12], []));
+    const votes = await readProposalVotesTwice([11, 12, 13, 14], read);
+    expect([...votes.voted].sort()).toEqual([11, 12]);
+    expect(votes.unread.size).toBe(0);
+    expect(read.mock.calls).toEqual([[[11, 12, 13, 14]], [[12, 14]]]);
+  });
+
+  it('names the votes that are still unread after the second read', async () => {
+    const read = vi
+      .fn<[number[]], Promise<ProposalVotesRead>>()
+      .mockResolvedValueOnce(answer([11], [12, 14]))
+      .mockResolvedValueOnce(answer([14], [12]));
+    const votes = await readProposalVotesTwice([11, 12, 14], read);
+    expect([...votes.voted].sort()).toEqual([11, 14]);
+    expect([...votes.unread]).toEqual([12]);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails when the read itself fails', async () => {
+    const read = vi.fn(async () => {
+      throw new Error('rpc down');
+    });
+    await expect(readProposalVotesTwice([11], read)).rejects.toThrow(
+      'rpc down',
+    );
+  });
+});
+
+describe('requireVotesRead', () => {
+  const open = [
+    { id: 1, web3ProposalId: 11 },
+    { id: 2, web3ProposalId: 12 },
+  ];
+
+  it('gives the list when the vote of every proposal in it was read', () => {
+    expect(requireVotesRead(open, new Set())).toBe(open);
+  });
+
+  it('fails when a listed proposal has an unread vote: unread is never "not voted"', () => {
+    expect(() => requireVotesRead(open, new Set([12]))).toThrow(
+      'votes on 1 open proposal(s) could not be read',
+    );
+  });
+
+  it('is not failed by an unread vote on a proposal that is not listed', () => {
+    // 13 is closed or withdrawn: it is off the list whatever its vote.
+    expect(requireVotesRead(open, new Set([13]))).toBe(open);
+    expect(requireVotesRead([], new Set([13]))).toEqual([]);
   });
 });
 

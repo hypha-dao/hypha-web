@@ -40,6 +40,8 @@ import { directoryCensusFromCalls } from '../../space/server/network-directory-c
 import { getSpaceDetails } from '../../space/shared/web3/get-space-details';
 import { SpaceTransparencyLevel } from '../../space/transparency-policy';
 import type {
+  MemberHomeAdventureDirectory,
+  MemberHomeAdventureKind,
   MemberHomeCall,
   MemberHomeConnection,
   MemberHomeFeed,
@@ -55,6 +57,7 @@ import type {
   MemberHomeTask,
 } from '../member-home-feed';
 import {
+  MEMBER_HOME_ADVENTURE_FEED_LIMIT,
   MEMBER_HOME_SUGGESTED_SPACE_SLUGS,
   memberHomeVotableSpaceIds,
   memberHomePublicSpaceIds,
@@ -69,25 +72,34 @@ import type { MemberSpaceLogo, MemberSpaceRow } from '../member-intelligence';
 import {
   loadChainMemberSpaces,
   loadMemberHomeConnections,
-  proposalIdsAlreadyVoted,
+  readProposalVotes,
 } from './member-intelligence';
 import { MEMBER_CONNECTION_LIMIT } from '../member-intelligence';
 import {
   callOccurrencesInWindow,
   collectPages,
   memberHomeQuestsFromRows,
+  readEveryRow,
   rowsInKeyOrder,
+  readProposalVotesTwice,
+  requireVotesRead,
 } from './member-home-feed-scan';
 
 /** Upper bounds so one request cannot read a whole network. */
 const PROPOSAL_PAGE_SIZE = 200;
 const PROPOSAL_MAX_PAGES = 10;
-const CALL_SCAN_LIMIT = 500;
+/** Calls are read a page of series at a time, until there are no more. */
+const CALL_PAGE_SIZE = 500;
+const CALL_MAX_PAGES = 10;
 /** Cards show a two-line excerpt; the full text stays on the signal page. */
 const SIGNAL_EXCERPT_CHARS = 600;
-const QUEST_LIST_LIMIT = 200;
-const MILESTONE_LIST_LIMIT = 200;
-const TASK_LIST_LIMIT = 200;
+/** The Home feed carries the first page of each; My adventures reads them all. */
+const ADVENTURE_FEED_PAGE = {
+  limit: MEMBER_HOME_ADVENTURE_FEED_LIMIT,
+  offset: 0,
+};
+const ADVENTURE_MAX_PAGES = 50;
+type ListPage = { limit: number; offset: number };
 /** Quests whose milestones and tasks are still work: under way or on hold. */
 const WORKING_QUEST_STATUSES = ['active', 'paused'];
 const CALL_TYPES = ['call', 'meeting'] as const;
@@ -294,8 +306,14 @@ async function readUnvotedProposals(
       const chainIds = rows.flatMap((row) =>
         row.web3ProposalId != null ? [row.web3ProposalId] : [],
       );
-      const [voted, cores, withdrawn] = await Promise.all([
-        proposalIdsAlreadyVoted(address, chainIds),
+      // A vote that cannot be read is not "not voted": it is asked again, and
+      // fails this list when it stays unread on a proposal that would be
+      // shown. A close time that cannot be read only leaves the proposal
+      // without one.
+      const [votes, cores, withdrawn] = await Promise.all([
+        readProposalVotesTwice(chainIds, (ids) =>
+          readProposalVotes(address, ids),
+        ),
         readProposalCores(chainIds),
         proposalIdsWithdrawn(chainIds),
       ]);
@@ -315,10 +333,13 @@ async function readUnvotedProposals(
             ]
           : [],
       );
-      return selectOpenUnvotedProposals(
-        candidates,
-        { voted, withdrawn, cores },
-        now,
+      return requireVotesRead(
+        selectOpenUnvotedProposals(
+          candidates,
+          { voted: votes.voted, withdrawn, cores },
+          now,
+        ),
+        votes.unread,
       );
     },
   });
@@ -326,7 +347,7 @@ async function readUnvotedProposals(
 }
 
 /** Every call and meeting occurrence in member spaces inside the window. */
-async function readCalls(
+export async function readMemberHomeCalls(
   spaceRows: MemberSpaceRow[],
   window: { from: Date; to: Date },
   { db }: DbConfig,
@@ -334,41 +355,79 @@ async function readCalls(
   const spaceIds = spaceRows.map((space) => space.id);
   if (spaceIds.length === 0) return [];
   const { from, to } = window;
-  const rows = await db
-    .select()
-    .from(spaceScheduledItems)
-    .where(
+  const spaceById = new Map(spaceRows.map((space) => [space.id, space]));
+  const matching = and(
+    inArray(spaceScheduledItems.spaceId, spaceIds),
+    inArray(spaceScheduledItems.type, [...CALL_TYPES]),
+    or(
       and(
-        inArray(spaceScheduledItems.spaceId, spaceIds),
-        inArray(spaceScheduledItems.type, [...CALL_TYPES]),
+        isNull(spaceScheduledItems.recurrenceRule),
+        gte(spaceScheduledItems.endsAt, from),
+        lte(spaceScheduledItems.startsAt, to),
+      ),
+      and(
+        isNotNull(spaceScheduledItems.recurrenceRule),
+        lte(spaceScheduledItems.startsAt, to),
         or(
-          and(
-            isNull(spaceScheduledItems.recurrenceRule),
-            gte(spaceScheduledItems.endsAt, from),
-            lte(spaceScheduledItems.startsAt, to),
-          ),
-          and(
-            isNotNull(spaceScheduledItems.recurrenceRule),
-            lte(spaceScheduledItems.startsAt, to),
-            or(
-              isNull(spaceScheduledItems.recurrenceUntil),
-              // The last occurrence can start before the cutoff and run past the window start.
-              sql`${spaceScheduledItems.recurrenceUntil} + (${
-                spaceScheduledItems.endsAt
-              } - ${
-                spaceScheduledItems.startsAt
-              }) >= ${from.toISOString()}::timestamptz`,
-            ),
-          ),
+          isNull(spaceScheduledItems.recurrenceUntil),
+          // The last occurrence can start before the cutoff and run past the window start.
+          sql`${spaceScheduledItems.recurrenceUntil} + (${
+            spaceScheduledItems.endsAt
+          } - ${
+            spaceScheduledItems.startsAt
+          }) >= ${from.toISOString()}::timestamptz`,
         ),
       ),
-    )
-    .orderBy(asc(spaceScheduledItems.startsAt))
-    .limit(CALL_SCAN_LIMIT);
-  const spaceById = new Map(spaceRows.map((space) => [space.id, space]));
+    ),
+  );
+  // Oldest series first, so one page can be all series that began long ago
+  // and still repeat, with the calls of this week on a later page. Every page
+  // is read; a list that is still not whole at the page cap fails, so Calls
+  // says it could not be loaded instead of leaving calls out unsaid.
+  const calls = await collectPages({
+    pageSize: CALL_PAGE_SIZE,
+    maxPages: CALL_MAX_PAGES,
+    readPage: (offset, limit) =>
+      db
+        .select()
+        .from(spaceScheduledItems)
+        .where(matching)
+        .orderBy(asc(spaceScheduledItems.startsAt), asc(spaceScheduledItems.id))
+        .limit(limit)
+        .offset(offset),
+    keep: (rows) =>
+      callsOfRows(rows.map(mapScheduledItemRow), spaceById, window),
+    onTruncated: () => {
+      throw new Error(
+        `more than ${
+          CALL_PAGE_SIZE * CALL_MAX_PAGES
+        } scheduled series: calls not read whole`,
+      );
+    },
+  });
+  // A series edited while the pages were read can be on two of them.
+  const seen = new Set<string>();
+  return calls
+    .filter((call) => {
+      if (seen.has(call.id)) return false;
+      seen.add(call.id);
+      return true;
+    })
+    .sort(
+      (left, right) =>
+        Date.parse(left.startsAt) - Date.parse(right.startsAt) ||
+        left.id.localeCompare(right.id),
+    );
+}
+
+/** The occurrences, inside the window, of one page of scheduled series. */
+function callsOfRows(
+  items: ReturnType<typeof mapScheduledItemRow>[],
+  spaceById: ReadonlyMap<number, MemberSpaceRow>,
+  window: { from: Date; to: Date },
+): MemberHomeCall[] {
   const calls: MemberHomeCall[] = [];
-  for (const row of rows) {
-    const item = mapScheduledItemRow(row);
+  for (const item of items) {
     const space = spaceById.get(item.spaceId);
     if (!space) continue;
     for (const occurrence of callOccurrencesInWindow(item, window)) {
@@ -395,11 +454,7 @@ async function readCalls(
       });
     }
   }
-  return calls.sort(
-    (left, right) =>
-      Date.parse(left.startsAt) - Date.parse(right.startsAt) ||
-      left.id.localeCompare(right.id),
-  );
+  return calls;
 }
 
 /**
@@ -411,6 +466,7 @@ async function readQuests(
   spaceIds: number[],
   personId: number,
   { db }: DbConfig,
+  page: ListPage = ADVENTURE_FEED_PAGE,
 ): Promise<MemberHomeQuest[]> {
   if (spaceIds.length === 0) return [];
   const rows = await db
@@ -448,8 +504,9 @@ async function readQuests(
         ),
       ),
     )
-    .orderBy(desc(spaceQuests.updatedAt))
-    .limit(QUEST_LIST_LIMIT);
+    .orderBy(desc(spaceQuests.updatedAt), desc(spaceQuests.id))
+    .limit(page.limit)
+    .offset(page.offset);
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
   const [milestoneRows, memberRows] = await Promise.all([
@@ -505,6 +562,7 @@ async function readMilestones(
   spaceIds: number[],
   personId: number,
   { db }: DbConfig,
+  page: ListPage = ADVENTURE_FEED_PAGE,
 ): Promise<MemberHomeMilestone[]> {
   if (spaceIds.length === 0) return [];
   const rows = await db
@@ -543,7 +601,8 @@ async function readMilestones(
       asc(spaceQuestMilestones.order),
       asc(spaceQuestMilestones.id),
     )
-    .limit(MILESTONE_LIST_LIMIT);
+    .limit(page.limit)
+    .offset(page.offset);
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -570,6 +629,7 @@ async function readTasks(
   spaceIds: number[],
   personId: number,
   { db }: DbConfig,
+  page: ListPage = ADVENTURE_FEED_PAGE,
 ): Promise<MemberHomeTask[]> {
   if (spaceIds.length === 0) return [];
   const rows = await db
@@ -614,7 +674,8 @@ async function readTasks(
       desc(spaceQuestTasks.updatedAt),
       desc(spaceQuestTasks.id),
     )
-    .limit(TASK_LIST_LIMIT);
+    .limit(page.limit)
+    .offset(page.offset);
   return rows.map((row) => ({
     id: row.id,
     slug: row.slug,
@@ -883,9 +944,9 @@ export async function readMemberHomeAcrossPlatform(
   });
 }
 
-async function readSection<T>(
-  section: MemberHomeFeedSection,
-  failed: MemberHomeFeedSection[],
+async function readSection<T, Section extends MemberHomeFeedSection>(
+  section: Section,
+  failed: Section[],
   read: () => Promise<T>,
   fallback: T,
 ): Promise<T> {
@@ -962,7 +1023,12 @@ export async function getMemberHomeFeed(
     readSection(
       'calls',
       failed,
-      () => readCalls(spaceRows, { from: callsFrom, to: callsTo }, { db }),
+      () =>
+        readMemberHomeCalls(
+          spaceRows,
+          { from: callsFrom, to: callsTo },
+          { db },
+        ),
       [] as MemberHomeCall[],
     ),
     readSection(
@@ -1052,6 +1118,52 @@ export async function getMemberHomeFeed(
     homeLayout,
     failed,
   };
+}
+
+/**
+ * My adventures in full: every quest the viewer is part of, every open
+ * milestone they are responsible for and every open task assigned to them.
+ * The same reads as the Home feed, with the same rules for what is the
+ * viewer's, a page at a time until there are no more. Null when the person
+ * does not exist. A list that cannot be read whole is named in `failed`.
+ */
+export async function getMemberHomeAdventureDirectory(
+  { personId }: { personId: number },
+  { db }: DbConfig,
+): Promise<MemberHomeAdventureDirectory | null> {
+  const [person] = await db
+    .select({ id: people.id, slug: people.slug, address: people.address })
+    .from(people)
+    .where(eq(people.id, personId))
+    .limit(1);
+  if (!person?.slug) return null;
+
+  const spaceRows = await loadChainMemberSpaces(person.address, { db });
+  const spaceIds = spaceRows.map((space) => space.id);
+  const failed: MemberHomeAdventureKind[] = [];
+  const whole = <Row extends { id: number }>(
+    kind: MemberHomeAdventureKind,
+    readPage: (page: ListPage) => Promise<Row[]>,
+  ) =>
+    readSection(
+      kind,
+      failed,
+      () =>
+        readEveryRow({
+          pageSize: MEMBER_HOME_ADVENTURE_FEED_LIMIT,
+          maxPages: ADVENTURE_MAX_PAGES,
+          readPage,
+        }),
+      [] as Row[],
+    );
+  const [quests, milestones, tasks] = await Promise.all([
+    whole('quests', (page) => readQuests(spaceIds, person.id, { db }, page)),
+    whole('milestones', (page) =>
+      readMilestones(spaceIds, person.id, { db }, page),
+    ),
+    whole('tasks', (page) => readTasks(spaceIds, person.id, { db }, page)),
+  ]);
+  return { quests, milestones, tasks, failed };
 }
 
 /**
