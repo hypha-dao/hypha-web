@@ -1793,7 +1793,7 @@ describe('HomeFeedPage', () => {
       expect(says('my-wallet')).toContain('walletSubtitle');
     });
 
-    it('has the empty wallet, with the way to the wallet, and no error', () => {
+    it('has the empty wallet, with Open wallet once, in the header, and no error', () => {
       // What the server answers for a wallet that holds nothing yet: the
       // tokens, each at zero.
       resetHomeWallet({
@@ -1808,12 +1808,13 @@ describe('HomeFeedPage', () => {
       const empty = within(widget('my-wallet')).getByTestId(
         'home-wallet-empty',
       );
-      expect(empty.textContent).toContain('walletEmpty');
+      expect(empty.textContent).toBe('walletEmpty');
+      expect(within(empty).queryByRole('link')).toBeNull();
       expect(
-        within(empty)
-          .getByRole('link', { name: 'walletOpen' })
-          .getAttribute('href'),
-      ).toBe('/en/my-wallet');
+        within(widget('my-wallet'))
+          .getAllByRole('link', { name: /walletOpen/ })
+          .map((link) => link.getAttribute('href')),
+      ).toEqual(['/en/my-wallet']);
       expect(within(widget('my-wallet')).queryByRole('alert')).toBeNull();
     });
 

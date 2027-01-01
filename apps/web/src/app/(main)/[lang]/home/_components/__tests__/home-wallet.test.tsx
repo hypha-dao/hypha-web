@@ -53,6 +53,11 @@ const balance = (symbol: string) =>
 const worth = (symbol: string) =>
   row(symbol).queryByTestId('home-wallet-worth')?.textContent ?? null;
 const lastAsked = () => homeWallet.asked.at(-1);
+/** Where each Open wallet link in the widget goes. */
+const openWalletLinks = () =>
+  screen
+    .getAllByRole('link', { name: /walletOpen/ })
+    .map((link) => link.getAttribute('href'));
 
 describe('HomeWalletWidget', () => {
   beforeEach(() => resetHomeWallet());
@@ -68,6 +73,9 @@ describe('HomeWalletWidget', () => {
     expect(within(heading).getByTestId('section-icon-wallet')).toBeTruthy();
     const open = within(widget).getByRole('link', { name: /walletOpen/ });
     expect(open.getAttribute('href')).toBe('/en/my-wallet');
+    // In the header, next to the title, and nowhere else in the widget.
+    expect(open.parentElement).toBe(heading.parentElement);
+    expect(openWalletLinks()).toEqual(['/en/my-wallet']);
   });
 
   it('lists USDC, EURC, ETH and HYPHA, in that order, with balance and worth', () => {
@@ -223,7 +231,7 @@ describe('HomeWalletWidget', () => {
     expect(balance('HYPHA')).toBe('1,200.00');
   });
 
-  it('shows the empty state, with a way to the wallet, when none of the four is held', () => {
+  it('shows the empty state when none of the four is held, with Open wallet in the header only', () => {
     resetHomeWallet({
       assets: [
         homeWalletAsset('HYPHA', 0, 0.25),
@@ -234,12 +242,10 @@ describe('HomeWalletWidget', () => {
     });
     renderWallet();
     const empty = screen.getByTestId('home-wallet-empty');
-    expect(empty.textContent).toContain('walletEmpty');
-    expect(
-      within(empty)
-        .getByRole('link', { name: 'walletOpen' })
-        .getAttribute('href'),
-    ).toBe('/en/my-wallet');
+    expect(empty.textContent).toBe('walletEmpty');
+    expect(within(empty).queryByRole('link')).toBeNull();
+    // The one way to the wallet is the header action.
+    expect(openWalletLinks()).toEqual(['/en/my-wallet']);
     expect(rows()).toEqual([]);
     expect(screen.queryByTestId('home-wallet-total')).toBeNull();
   });
@@ -254,12 +260,9 @@ describe('HomeWalletWidget', () => {
       resetHomeWallet({ person: { slug: 'vlad', address } });
       renderWallet();
       const none = screen.getByTestId('home-wallet-none');
-      expect(none.textContent).toContain('walletNone');
-      expect(
-        within(none)
-          .getByRole('link', { name: 'walletOpen' })
-          .getAttribute('href'),
-      ).toBe('/en/my-wallet');
+      expect(none.textContent).toBe('walletNone');
+      expect(within(none).queryByRole('link')).toBeNull();
+      expect(openWalletLinks()).toEqual(['/en/my-wallet']);
       expect(
         homeWallet.asked.every((asked) => asked.personSlug === undefined),
       ).toBe(true);

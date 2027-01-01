@@ -25,7 +25,6 @@ import {
   HOME_HEADING_FONT,
   HomeRowsSkeleton,
   HomeSectionError,
-  HomeTextAction,
   HomeWidget,
   HomeWidgetEmpty,
 } from './home-ui';
@@ -75,7 +74,6 @@ export function HomeWalletWidget({
   const href = walletHref(lang);
   // A failed refresh keeps the balances it had; only a first load can fail.
   const loaded = assets.length > 0;
-  const open = <HomeTextAction href={href}>{t('walletOpen')}</HomeTextAction>;
   return (
     <HomeWidget
       id={MY_WALLET_ID}
@@ -88,7 +86,7 @@ export function HomeWalletWidget({
       seeAllLabel={t('walletOpen')}
     >
       {noWallet ? (
-        <HomeWidgetEmpty testId="home-wallet-none" action={open}>
+        <HomeWidgetEmpty testId="home-wallet-none">
           {t('walletNone')}
         </HomeWidgetEmpty>
       ) : !loaded && error ? (
@@ -104,7 +102,7 @@ export function HomeWalletWidget({
           <HomeRowsSkeleton rows={4} rowHeight={64} />
         </div>
       ) : isMemberHomeWalletEmpty(rows) ? (
-        <HomeWidgetEmpty testId="home-wallet-empty" action={open}>
+        <HomeWidgetEmpty testId="home-wallet-empty">
           {t('walletEmpty')}
         </HomeWidgetEmpty>
       ) : (
