@@ -8,12 +8,15 @@ import type { MemberHomeSignal } from '@hypha-platform/core/member-home-feed';
 const auth = vi.hoisted(() => ({
   memberId: 'did:privy:sentinel-member' as string | null,
   jwt: 'sentinel-token-987654321' as string | null,
+  /** A sign-out has started; the session has not ended yet. */
+  loggingOut: false,
 }));
 
 vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => ({
     isAuthenticated: Boolean(auth.memberId),
     isLoading: false,
+    isLoggingOut: auth.loggingOut,
     user: auth.memberId ? { id: auth.memberId } : null,
   }),
 }));
@@ -106,6 +109,26 @@ const params = (request?: Request) =>
     ]),
   );
 
+/** One cache for several mounts, as the pages of the app share one. */
+function sharedCache() {
+  const cache = new Map<string, { data?: unknown }>();
+  const shared = ({ children }: { children: React.ReactNode }) => (
+    <SWRConfig
+      value={{
+        provider: () => cache,
+        dedupingInterval: 0,
+        errorRetryCount: 0,
+      }}
+    >
+      {children}
+    </SWRConfig>
+  );
+  /** Everything the cache still holds as data, as text. */
+  const held = () =>
+    JSON.stringify([...cache.values()].map((state) => state?.data ?? null));
+  return { shared, held };
+}
+
 describe('useHomeSignals', () => {
   afterEach(() => {
     cleanup();
@@ -113,6 +136,7 @@ describe('useHomeSignals', () => {
     vi.restoreAllMocks();
     auth.memberId = 'did:privy:sentinel-member';
     auth.jwt = 'sentinel-token-987654321';
+    auth.loggingOut = false;
   });
 
   it('reads the first page of latest activity, with the token, and counts every signal', async () => {
@@ -617,6 +641,102 @@ describe('useHomeSignals', () => {
       });
       await waitFor(() => expect(result.current.stale).toBe(false));
       expect(result.current.signals).toHaveLength(1);
+    });
+  });
+
+  describe('the moment a sign-out starts', () => {
+    const NOTHING = {
+      signals: [],
+      total: 0,
+      hasMore: false,
+      stale: false,
+      facets: { spaces: [], time: { all: 0, week: 0, month: 0 }, types: [] },
+    };
+
+    /** Two pages read, so there is a list and its pages to drop. */
+    async function open(
+      api: ReturnType<typeof server>,
+      inside: typeof wrapper = wrapper,
+    ) {
+      const seen: Array<{ titles: string[]; total: number }> = [];
+      const view = renderHook(
+        () => {
+          const value = useHomeSignals({ sort: 'activity' });
+          seen.push({
+            titles: value.signals.map((signal) => signal.title),
+            total: value.total,
+          });
+          return value;
+        },
+        { wrapper: inside },
+      );
+      await waitFor(() => expect(view.result.current.signals).toHaveLength(20));
+      act(() => view.result.current.loadMore());
+      await waitFor(() => expect(view.result.current.signals).toHaveLength(40));
+      expect(api.requests.length).toBeGreaterThanOrEqual(2);
+      return { ...view, seen };
+    }
+
+    it('gives no signals, count or facets from that render on, though the session is still there, and reads nothing more', async () => {
+      const api = server(signals(45));
+      const { result, rerender, seen } = await open(api);
+      const before = api.requests.length;
+
+      // Logout was pressed: still authenticated, still with a token.
+      auth.loggingOut = true;
+      const startedAt = seen.length;
+      rerender();
+      expect(result.current).toMatchObject({ ...NOTHING, error: null });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      act(() => result.current.loadMore());
+      expect(result.current).toMatchObject(NOTHING);
+      expect(api.requests).toHaveLength(before);
+
+      // The session has ended.
+      auth.memberId = null;
+      auth.jwt = null;
+      auth.loggingOut = false;
+      rerender();
+      expect(result.current).toMatchObject(NOTHING);
+      expect(seen.slice(startedAt)).toEqual(
+        seen.slice(startedAt).map(() => ({ titles: [], total: 0 })),
+      );
+    });
+
+    it('drops what it read, the list and its pages: nothing is left in the cache, and a Home opened after that reads again from the first page', async () => {
+      const { shared, held } = sharedCache();
+      const api = server(signals(45));
+      const first = await open(api, shared);
+      // The pages, and the list made of them.
+      expect(held().match(/"Signal 1"/g)?.length).toBeGreaterThanOrEqual(2);
+
+      auth.loggingOut = true;
+      first.rerender();
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(held()).not.toContain('Signal ');
+      first.unmount();
+
+      // The sign-out failed, or the member signed in again: a Home opened now
+      // has nothing from before to show, and reads the signals.
+      auth.loggingOut = false;
+      const before = api.requests.length;
+      const second = renderHook(() => useHomeSignals({ sort: 'activity' }), {
+        wrapper: shared,
+      });
+      expect(second.result.current).toMatchObject({
+        ...NOTHING,
+        isLoading: true,
+      });
+      // How far the list had been read is remembered, not what was in it.
+      await waitFor(() =>
+        expect(second.result.current.signals.length).toBeGreaterThanOrEqual(20),
+      );
+      expect(api.requests.length).toBeGreaterThan(before);
+      expect(api.requests[before]?.url.searchParams.get('cursor')).toBeNull();
     });
   });
 });

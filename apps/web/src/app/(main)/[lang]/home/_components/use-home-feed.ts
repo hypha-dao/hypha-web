@@ -8,7 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { useAuthentication } from '@hypha-platform/authentication';
 import type {
   HomeLayout,
@@ -105,16 +105,72 @@ export function useHomeCallsWindow(): { from: Date; to: Date } {
   return callsWindow;
 }
 
-/** The signed-in member and their access token, for the Home requests. */
+/** The routes Home reads for a member. Every SWR key of Home starts with one. */
+const HOME_DATA_PATHS = ['/api/v1/people/me/home', '/api/v1/people/me/drafts'];
+
+/** A key of Home, `[path, memberId, ...]`, read for this member. */
+function isHomeDataKeyOf(key: unknown, memberId: string): boolean {
+  if (!Array.isArray(key) || key[1] !== memberId) return false;
+  const path: unknown = key[0];
+  return (
+    typeof path === 'string' &&
+    HOME_DATA_PATHS.some((home) => path.startsWith(home))
+  );
+}
+
+/**
+ * Drops from the cache what Home read for a member, when that member stops
+ * being the one Home reads for: a sign-out starts, the session ends, or
+ * another member signs in. `memberId` is the member Home reads for now.
+ *
+ * Only the keys of the member who left are touched, so the first read of the
+ * member who arrives is not thrown away with them. A read of the member who
+ * left that is still on its way is not written back either.
+ */
+function useDropHomeDataOfMemberWhoLeft(memberId: string | null) {
+  const { cache, mutate } = useSWRConfig();
+  const before = useRef(memberId);
+  useEffect(() => {
+    const left = before.current;
+    before.current = memberId;
+    if (!left || left === memberId) return;
+    void mutate((key) => isHomeDataKeyOf(key, left), undefined, {
+      revalidate: false,
+    });
+    // The pages of a paged list (signals) are keys as above. The list itself
+    // is kept under a key of its own, which the filter above is not given.
+    const member = JSON.stringify(left);
+    for (const key of [...cache.keys()]) {
+      if (
+        key.startsWith('$inf$') &&
+        key.includes(member) &&
+        HOME_DATA_PATHS.some((home) => key.includes(home))
+      ) {
+        void mutate(key, undefined, { revalidate: false });
+      }
+    }
+  }, [cache, memberId, mutate]);
+}
+
+/**
+ * The signed-in member and their access token, for the Home requests.
+ *
+ * `ready` is false from the moment a sign-out starts: the session takes a
+ * moment to end, and Home must not go on showing, or reading, what belongs to
+ * the member who is leaving.
+ */
 export function useHomeToken() {
-  const { isAuthenticated, isLoading, user } = useAuthentication();
+  const { isAuthenticated, isLoading, isLoggingOut, user } =
+    useAuthentication();
   const { jwt, isLoadingJwt } = useJwt();
   const jwtRef = useRef(jwt);
   jwtRef.current = jwt;
   const memberId = user?.id ?? null;
+  const ready = Boolean(isAuthenticated && !isLoggingOut && memberId && jwt);
+  useDropHomeDataOfMemberWhoLeft(ready ? memberId : null);
   return {
     memberId,
-    ready: Boolean(isAuthenticated && memberId && jwt),
+    ready,
     authLoading: isLoading || isLoadingJwt,
     authenticated: isAuthenticated,
     jwtRef,

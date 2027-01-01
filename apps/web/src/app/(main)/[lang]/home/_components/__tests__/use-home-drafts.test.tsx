@@ -7,12 +7,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const auth = vi.hoisted(() => ({
   memberId: 'did:privy:sentinel-member' as string | null,
   jwt: 'sentinel-token-987654321' as string | null,
+  /** A sign-out has started; the session has not ended yet. */
+  loggingOut: false,
 }));
 
 vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => ({
     isAuthenticated: Boolean(auth.memberId),
     isLoading: false,
+    isLoggingOut: auth.loggingOut,
     user: auth.memberId ? { id: auth.memberId } : null,
   }),
 }));
@@ -57,6 +60,26 @@ function server(answer: (request: Request) => Response | Promise<Response>) {
   return requests;
 }
 
+/** One cache for several mounts, as the pages of the app share one. */
+function sharedCache() {
+  const cache = new Map<string, { data?: unknown }>();
+  const shared = ({ children }: { children: React.ReactNode }) => (
+    <SWRConfig
+      value={{
+        provider: () => cache,
+        dedupingInterval: 0,
+        errorRetryCount: 0,
+      }}
+    >
+      {children}
+    </SWRConfig>
+  );
+  /** Everything the cache still holds as data, as text. */
+  const held = () =>
+    JSON.stringify([...cache.values()].map((state) => state?.data ?? null));
+  return { shared, held };
+}
+
 describe('useHomeDrafts', () => {
   afterEach(() => {
     cleanup();
@@ -64,6 +87,7 @@ describe('useHomeDrafts', () => {
     vi.restoreAllMocks();
     auth.memberId = 'did:privy:sentinel-member';
     auth.jwt = 'sentinel-token-987654321';
+    auth.loggingOut = false;
   });
 
   it("reads the signed-in person's own drafts, with their token, in the language asked", async () => {
@@ -406,5 +430,75 @@ describe('useHomeDrafts', () => {
     });
     await waitFor(() => expect(result.current.drafts).toHaveLength(1));
     expect(requests.length).toBeGreaterThan(before);
+  });
+
+  describe('the moment a sign-out starts', () => {
+    const mine = [
+      homeProposalDraft({ title: 'Private draft of A' }),
+      homeQuestDraft({ title: 'Private quest draft of A' }),
+    ];
+
+    it('gives no drafts from that render on, though the session is still there, and reads nothing more', async () => {
+      const requests = server(() => Response.json({ drafts: mine }));
+      const seen: Array<ReturnType<typeof useHomeDrafts>['drafts']> = [];
+      const { result, rerender } = renderHook(
+        () => {
+          const value = useHomeDrafts('en');
+          seen.push(value.drafts);
+          return value;
+        },
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.drafts).toEqual(mine));
+      const before = requests.length;
+
+      // Logout was pressed: still authenticated, still with a token.
+      auth.loggingOut = true;
+      const startedAt = seen.length;
+      rerender();
+      expect(result.current.drafts).toBeUndefined();
+      expect(result.current).toMatchObject({ stale: false, error: null });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(
+        seen.slice(startedAt).every((drafts) => drafts === undefined),
+      ).toBe(true);
+      expect(requests).toHaveLength(before);
+
+      // The session has ended.
+      auth.memberId = null;
+      auth.jwt = null;
+      auth.loggingOut = false;
+      rerender();
+      expect(result.current.drafts).toBeUndefined();
+      expect(JSON.stringify(seen.slice(startedAt))).not.toContain('of A');
+    });
+
+    it('drops what it read: nothing of the member is left in the cache, and a Home opened after that reads again', async () => {
+      const { shared, held } = sharedCache();
+      const requests = server(() => Response.json({ drafts: mine }));
+      const first = renderHook(() => useHomeDrafts('en'), { wrapper: shared });
+      await waitFor(() => expect(first.result.current.drafts).toEqual(mine));
+      expect(held()).toContain('of A');
+
+      auth.loggingOut = true;
+      first.rerender();
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(held()).not.toContain('of A');
+      first.unmount();
+
+      // The sign-out failed, or the member signed in again: a Home opened now
+      // has nothing from before to show, and reads the drafts.
+      auth.loggingOut = false;
+      const before = requests.length;
+      const second = renderHook(() => useHomeDrafts('en'), { wrapper: shared });
+      expect(second.result.current.drafts).toBeUndefined();
+      expect(second.result.current.isLoading).toBe(true);
+      await waitFor(() => expect(second.result.current.drafts).toEqual(mine));
+      expect(requests).toHaveLength(before + 1);
+    });
   });
 });

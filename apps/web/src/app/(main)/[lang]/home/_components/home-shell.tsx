@@ -99,7 +99,12 @@ export function useHomeGreetingKey(): HomeGreetingKey | null {
  */
 export function useHomeGate(lang: Locale) {
   const router = useRouter();
-  const { isAuthenticated, isLoading: authLoading, user } = useAuthentication();
+  const {
+    isAuthenticated,
+    isLoading: authLoading,
+    isLoggingOut,
+    user,
+  } = useAuthentication();
   const { isLoadingJwt } = useJwt();
   const { person, isLoading: personLoading, meError, revalidate } = useMe();
   const { feed, error, isLoading, retry, markVoted, saveLayout } =
@@ -107,7 +112,10 @@ export function useHomeGate(lang: Locale) {
   const resolved: MemberHomePhase = resolveMemberHomePhase({
     authLoading,
     jwtLoading: isLoadingJwt,
-    authenticated: isAuthenticated,
+    // A sign-out that has started: the session is still there for a moment,
+    // and Home is already not this member's. It shows what it shows to a
+    // signed-out visitor from the click on, not from the end of the session.
+    authenticated: isAuthenticated && !isLoggingOut,
     personLoading,
     person: person === null ? 'none' : person ? 'present' : 'missing',
     meError: Boolean(meError),

@@ -28,6 +28,8 @@ const TOKEN: Record<string, string> = {
 
 const auth = vi.hoisted(() => ({
   userId: null as string | null,
+  /** A sign-out has started; the session has not ended yet. */
+  loggingOut: false,
   getAccessToken: (): Promise<string | null> => Promise.resolve(null),
 }));
 
@@ -37,6 +39,7 @@ vi.mock('@hypha-platform/authentication', () => ({
     user: auth.userId ? { id: auth.userId } : null,
     isAuthenticated: Boolean(auth.userId),
     isLoading: false,
+    isLoggingOut: auth.loggingOut,
   }),
 }));
 vi.mock('next-intl', () => ({
@@ -122,6 +125,7 @@ describe('My drafts when the account changes while Home stays open', () => {
 
   beforeEach(() => {
     auth.userId = A;
+    auth.loggingOut = false;
     auth.getAccessToken = () =>
       Promise.resolve(TOKEN[auth.userId ?? ''] ?? null);
     asked = [];
@@ -250,6 +254,39 @@ describe('My drafts when the account changes while Home stays open', () => {
       giveToken(TOKEN[B]!);
     });
     await waitFor(() => expect(titles()).toEqual(['Draft of B']));
+    expect(watch.shown).toBe(false);
+    watch.stop();
+  });
+
+  it("shows none of A's drafts from the moment A's sign-out starts", async () => {
+    const view = await openAsA();
+    const requests = asked.length;
+
+    // Logout in the profile menu. The session is still there for a moment:
+    // A is still authenticated and A's token still works.
+    auth.loggingOut = true;
+    view.rerender(<Home />);
+    // Gone in that very render, not when the session has ended.
+    expect(titles()).toEqual([]);
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'widgetDrafts',
+    );
+    const watch = watchForDraftsOfA();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(titles()).toEqual([]);
+    // Nothing more is read for the member who is leaving.
+    expect(asked).toHaveLength(requests);
+
+    // The session has ended.
+    auth.userId = null;
+    auth.loggingOut = false;
+    view.rerender(<Home />);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(titles()).toEqual([]);
     expect(watch.shown).toBe(false);
     watch.stop();
   });

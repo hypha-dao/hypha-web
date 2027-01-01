@@ -7,12 +7,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const auth = vi.hoisted(() => ({
   memberId: 'did:privy:sentinel-member' as string | null,
   jwt: 'sentinel-token-987654321' as string | null,
+  /** A sign-out has started; the session has not ended yet. */
+  loggingOut: false,
 }));
 
 vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => ({
     isAuthenticated: Boolean(auth.memberId),
     isLoading: false,
+    isLoggingOut: auth.loggingOut,
     user: auth.memberId ? { id: auth.memberId } : null,
   }),
 }));
@@ -453,5 +456,163 @@ describe('useHomeFeed when the account changes while Home stays open', () => {
       expect(result.current.feed?.person.name).toBe('Member A'),
     );
     expect(result.current.feed?.homeLayout).toBeUndefined();
+  });
+});
+
+/** One cache for several mounts, as the pages of the app share one. */
+function sharedCache() {
+  const cache = new Map<string, { data?: unknown }>();
+  const shared = ({ children }: { children: React.ReactNode }) => (
+    <SWRConfig
+      value={{
+        provider: () => cache,
+        dedupingInterval: 0,
+        errorRetryCount: 0,
+      }}
+    >
+      {children}
+    </SWRConfig>
+  );
+  /** Everything the cache still holds as data, as text. */
+  const held = () =>
+    JSON.stringify([...cache.values()].map((state) => state?.data ?? null));
+  return { shared, held };
+}
+
+describe('useHomeFeed the moment a sign-out starts', () => {
+  const feedNamed = (name: string) =>
+    homeFeed({ person: { id: 11, slug: 'member-a', name, nickname: null } });
+
+  /** The feed route, answering with whatever `answer` gives at that time. */
+  function server(answer: () => Response | Promise<Response>) {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown) => {
+        asked.push(String(input));
+        return answer();
+      }),
+    );
+    return asked;
+  }
+
+  function mount() {
+    const seen: Array<ReturnType<typeof useHomeFeed>['feed']> = [];
+    const view = renderHook(
+      () => {
+        const value = useHomeFeed();
+        seen.push(value.feed);
+        return value;
+      },
+      { wrapper },
+    );
+    return { ...view, seen };
+  }
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    auth.memberId = 'did:privy:sentinel-member';
+    auth.jwt = 'sentinel-token-987654321';
+    auth.loggingOut = false;
+  });
+
+  it('gives no feed from that render on, though the session is still there, and reads nothing more', async () => {
+    const asked = server(() => Response.json(feedNamed('Member A')));
+    const { result, rerender, seen } = mount();
+    await waitFor(() =>
+      expect(result.current.feed?.person.name).toBe('Member A'),
+    );
+    const before = asked.length;
+
+    // Logout was pressed: still authenticated, still with a token.
+    auth.loggingOut = true;
+    const startedAt = seen.length;
+    rerender();
+    expect(result.current.feed).toBeUndefined();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.feed).toBeUndefined();
+    expect(seen.slice(startedAt).every((feed) => feed === undefined)).toBe(
+      true,
+    );
+    expect(asked).toHaveLength(before);
+
+    // The session has ended.
+    auth.memberId = null;
+    auth.jwt = null;
+    auth.loggingOut = false;
+    rerender();
+    expect(result.current.feed).toBeUndefined();
+    expect(JSON.stringify(seen.slice(startedAt))).not.toContain('Member A');
+  });
+
+  it('drops what it read: nothing of the member is left in the cache, and a Home opened after that reads again', async () => {
+    const { shared, held } = sharedCache();
+    const asked = server(() => Response.json(feedNamed('Member A')));
+    const first = renderHook(() => useHomeFeed(), { wrapper: shared });
+    await waitFor(() =>
+      expect(first.result.current.feed?.person.name).toBe('Member A'),
+    );
+    expect(held()).toContain('Member A');
+
+    auth.loggingOut = true;
+    first.rerender();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(held()).not.toContain('Member A');
+    first.unmount();
+
+    // The sign-out failed, or the member signed in again: a Home opened now
+    // has nothing from before to show, and reads the feed.
+    auth.loggingOut = false;
+    const before = asked.length;
+    const second = renderHook(() => useHomeFeed(), { wrapper: shared });
+    expect(second.result.current.feed).toBeUndefined();
+    expect(second.result.current.isLoading).toBe(true);
+    await waitFor(() =>
+      expect(second.result.current.feed?.person.name).toBe('Member A'),
+    );
+    expect(asked.length).toBe(before + 1);
+  });
+
+  it('does not take in a read that was on its way when the sign-out started', async () => {
+    const { shared, held } = sharedCache();
+    let release: ((response: Response) => void) | null = null;
+    let hold = false;
+    server(() => {
+      if (!hold) return Response.json(feedNamed('Member A'));
+      return new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+    });
+    const { result, rerender } = renderHook(() => useHomeFeed(), {
+      wrapper: shared,
+    });
+    await waitFor(() =>
+      expect(result.current.feed?.person.name).toBe('Member A'),
+    );
+
+    // A refresh is on its way...
+    hold = true;
+    act(() => result.current.retry());
+    await waitFor(() => expect(release).not.toBeNull());
+    const onItsWay = release as unknown as (response: Response) => void;
+    // ...when Logout is pressed.
+    auth.loggingOut = true;
+    rerender();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    await act(async () => {
+      onItsWay(Response.json(feedNamed('Member A, late')));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(result.current.feed).toBeUndefined();
+    // The late answer was not kept.
+    expect(held()).not.toContain('Member A');
   });
 });
