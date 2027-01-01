@@ -4,6 +4,8 @@ import {
   findPersonBySlug,
   connectionFor,
   getDb,
+  verifyAuth,
+  verifyPrivyAuthToken,
   getTokenBalancesByAddress,
   findAllTokens,
   findAllSpacesByWeb3SpaceIds,
@@ -118,6 +120,27 @@ async function withRetry<T>(
   return { ok: false, value: fallback };
 }
 
+/**
+ * True when the token is a signed-in person's. Privy verifies it (signature,
+ * issuer, audience, expiry). Where Privy cannot confirm it, the authenticated
+ * database connection is asked, which is the check this route relied on
+ * before: it answers a user id only for a token it accepts. Anything that
+ * throws is a refusal.
+ */
+async function isSignedInCaller(authToken: string): Promise<boolean> {
+  try {
+    const verified = await verifyPrivyAuthToken(authToken);
+    if (verified.ok) return true;
+    return await verifyAuth({ db: getDb({ authToken }) });
+  } catch (error) {
+    console.warn(
+      'Wallet caller verification failed:',
+      error instanceof Error ? error.message : 'unknown',
+    );
+    return false;
+  }
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<ProfileRouteParams> },
@@ -127,6 +150,11 @@ export async function GET(
   const headersList = await headers();
   const authToken = headersList.get('Authorization')?.split(' ')[1] || '';
   if (!authToken) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  // The person below is read on the app's own connection, which checks no
+  // token. So the token is verified here, before anything is looked up.
+  if (!(await isSignedInCaller(authToken))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -141,10 +169,10 @@ export async function GET(
 
   try {
     // Read where profiles are written and where `/me` and Home read the
-    // person this slug came from: the app's own database. On a preview the
-    // authenticated connection is another database, which a person who signed
-    // up on that preview is not in, so their own wallet answered "Person not
-    // found".
+    // person this slug came from: the app's own database. Where the
+    // authenticated connection does not see that row (on a preview it is
+    // another database, which a person who signed up on that preview is not
+    // in), their own wallet answered "Person not found".
     const person = await findPersonBySlug(
       { slug: personSlug },
       {

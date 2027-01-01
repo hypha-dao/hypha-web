@@ -8,6 +8,10 @@ import { NextRequest } from 'next/server';
  * authenticated connection is the database the preview was branched from.
  * The route looked the slug up there and answered 404 "Person not found", so
  * a brand-new account saw "Couldn't load your wallet".
+ *
+ * The route now reads the person on the app's own connection, which checks
+ * no token. So the token is verified first: nothing is looked up, and no
+ * wallet is read, for a token that is nobody's.
  */
 
 const ADDRESS = '0x1111111111111111111111111111111111111111';
@@ -19,6 +23,10 @@ const { SERVICE_DB, AUTHENTICATED_DB, world } = vi.hoisted(() => ({
   AUTHENTICATED_DB: { sentinel: 'authenticated-db' },
   world: {
     token: 'token-of-the-new-person' as string | null,
+    /** Tokens Privy verifies. */
+    privyAccepts: new Set<string>(),
+    /** Tokens the authenticated database connection accepts. */
+    databaseAccepts: new Set<string>(),
     /** slug → the databases that person's row is in. */
     people: new Map<string, unknown[]>(),
   },
@@ -28,6 +36,8 @@ const server = vi.hoisted(() => ({
   findPersonBySlug: vi.fn(),
   connectionFor: vi.fn(),
   getDb: vi.fn(),
+  verifyPrivyAuthToken: vi.fn(),
+  verifyAuth: vi.fn(),
   getTokenBalancesByAddress: vi.fn(),
   findAllTokens: vi.fn(),
   findAllSpacesByWeb3SpaceIds: vi.fn(),
@@ -100,6 +110,19 @@ vi.mock('@hypha-platform/epics', () => ({}));
 
 import { GET } from '../route';
 
+const sentinelOf = (database: unknown) =>
+  (database as { sentinel?: string } | null)?.sentinel;
+
+/** Nothing about a person or a wallet was read. */
+function expectNothingRead() {
+  expect(server.connectionFor).not.toHaveBeenCalled();
+  expect(server.findPersonBySlug).not.toHaveBeenCalled();
+  expect(server.getTokenBalancesByAddress).not.toHaveBeenCalled();
+  expect(server.findAllTokens).not.toHaveBeenCalled();
+  expect(server.web3Client.readContract).not.toHaveBeenCalled();
+  expect(server.web3Client.multicall).not.toHaveBeenCalled();
+}
+
 const get = (slug: string) =>
   GET(new NextRequest(`http://localhost/api/v1/people/${slug}/assets`), {
     params: Promise.resolve({ personSlug: slug }),
@@ -108,6 +131,22 @@ const get = (slug: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   world.token = 'token-of-the-new-person';
+  world.privyAccepts = new Set(['token-of-the-new-person']);
+  world.databaseAccepts = new Set();
+  server.verifyPrivyAuthToken.mockImplementation(async (token: string) =>
+    world.privyAccepts.has(token)
+      ? { ok: true, userId: 'did:privy:new-person' }
+      : { ok: false, reason: 'invalid token' },
+  );
+  // The authenticated connection carries the token it was opened with.
+  server.getDb.mockImplementation(({ authToken }: { authToken: string }) => ({
+    ...AUTHENTICATED_DB,
+    authToken,
+  }));
+  server.verifyAuth.mockImplementation(
+    async ({ db }: { db: { authToken: string } }) =>
+      world.databaseAccepts.has(db.authToken),
+  );
   world.people = new Map<string, unknown[]>([
     // Signed up on this preview: in the preview's own database only.
     ['qafresh', [SERVICE_DB]],
@@ -115,10 +154,11 @@ beforeEach(() => {
     ['groktest', [SERVICE_DB, AUTHENTICATED_DB]],
   ]);
   server.connectionFor.mockReturnValue(SERVICE_DB);
-  server.getDb.mockReturnValue(AUTHENTICATED_DB);
   server.findPersonBySlug.mockImplementation(
     async ({ slug }: { slug: string }, { db }: { db: unknown }) =>
-      world.people.get(slug)?.includes(db)
+      world.people
+        .get(slug)
+        ?.some((home) => sentinelOf(home) === sentinelOf(db))
         ? { id: 987_654_321, slug, address: ADDRESS }
         : null,
   );
@@ -169,6 +209,83 @@ describe('GET /api/v1/people/{slug}/assets', () => {
     expect(server.getTokenBalancesByAddress).toHaveBeenCalledWith(ADDRESS);
   });
 
+  it('verifies the token of the new person before it looks anyone up', async () => {
+    const response = await get('qafresh');
+    expect(response.status).toBe(200);
+    expect(server.verifyPrivyAuthToken).toHaveBeenCalledWith(
+      'token-of-the-new-person',
+    );
+    expect(
+      server.verifyPrivyAuthToken.mock.invocationCallOrder[0]!,
+    ).toBeLessThan(server.connectionFor.mock.invocationCallOrder[0]!);
+    expect(
+      server.verifyPrivyAuthToken.mock.invocationCallOrder[0]!,
+    ).toBeLessThan(server.findPersonBySlug.mock.invocationCallOrder[0]!);
+    // Privy confirmed it: the database is not asked as well.
+    expect(server.verifyAuth).not.toHaveBeenCalled();
+  });
+
+  it("refuses a token that is nobody's, and reads no person and no wallet", async () => {
+    world.token = 'made-up-token';
+    const response = await get('qafresh');
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: 'Unauthorized' });
+    // Both checks were asked, and both said no.
+    expect(server.verifyPrivyAuthToken).toHaveBeenCalledWith('made-up-token');
+    expect(server.verifyAuth).toHaveBeenCalledTimes(1);
+    expectNothingRead();
+  });
+
+  it('gives a made-up token the same answer for a slug nobody has', async () => {
+    world.token = 'made-up-token';
+    const known = await get('groktest');
+    const unknown = await get('nobody-has-this-slug');
+    expect(known.status).toBe(401);
+    expect(unknown.status).toBe(401);
+    expect(await unknown.json()).toEqual(await known.json());
+    expectNothingRead();
+  });
+
+  it('refuses when the verification itself fails', async () => {
+    server.verifyPrivyAuthToken.mockRejectedValue(new Error('privy down'));
+    const response = await get('qafresh');
+    expect(response.status).toBe(401);
+    expectNothingRead();
+
+    // Privy cannot confirm, and the database connection cannot be opened.
+    server.verifyPrivyAuthToken.mockResolvedValue({
+      ok: false,
+      reason: 'Missing required environment variables',
+    });
+    server.getDb.mockImplementation(() => {
+      throw new Error('connection string is missing');
+    });
+    const second = await get('qafresh');
+    expect(second.status).toBe(401);
+    expectNothingRead();
+  });
+
+  it('accepts a token the authenticated connection accepts where Privy cannot confirm it, as before', async () => {
+    world.token = 'token-only-the-database-knows';
+    world.databaseAccepts = new Set(['token-only-the-database-knows']);
+    const response = await get('qafresh');
+    expect(response.status).toBe(200);
+    expect(server.verifyAuth).toHaveBeenCalledTimes(1);
+    expect(server.verifyAuth.mock.invocationCallOrder[0]!).toBeLessThan(
+      server.findPersonBySlug.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('lets a signed-in person see the wallet of another person, as before', async () => {
+    // The token is the new person's, the wallet is Grok Test's.
+    const response = await get('groktest');
+    expect(response.status).toBe(200);
+    expect(server.findPersonBySlug).toHaveBeenCalledWith(
+      { slug: 'groktest' },
+      expect.objectContaining({ db: SERVICE_DB }),
+    );
+  });
+
   it('still answers for a person who is in both databases', async () => {
     const response = await get('groktest');
     expect(response.status).toBe(200);
@@ -197,10 +314,12 @@ describe('GET /api/v1/people/{slug}/assets', () => {
     expect(server.getTokenBalancesByAddress).not.toHaveBeenCalled();
   });
 
-  it('answers 401 without a token, before any lookup', async () => {
+  it('answers 401 without a token, before any check or lookup', async () => {
     world.token = null;
     const response = await get('qafresh');
     expect(response.status).toBe(401);
-    expect(server.findPersonBySlug).not.toHaveBeenCalled();
+    expect(server.verifyPrivyAuthToken).not.toHaveBeenCalled();
+    expect(server.verifyAuth).not.toHaveBeenCalled();
+    expectNothingRead();
   });
 });
