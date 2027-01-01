@@ -8,7 +8,7 @@ import {
   spaceContextSections,
 } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import {
   isBuiltinSpaceContextSectionKey,
   isSpaceContextSectionKey,
@@ -131,7 +131,9 @@ export async function listSpaceContextSections(
   { spaceSlug }: { spaceSlug: string },
   { db }: DbConfig,
 ): Promise<SpaceContextOverview | null> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  // The row only (id, slug, title): the full space read also loads every
+  // document of the space, and this runs on each Compass and proposal open.
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return null;
 
   await ensureSectionsForSpace(space.id, { db });
@@ -273,7 +275,7 @@ export async function getSpaceContextSection(
   }: { spaceSlug: string; sectionKey: SpaceContextSectionKey },
   { db }: DbConfig,
 ): Promise<SpaceContextSectionDetail | null> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return null;
   const overview = await listSpaceContextSections({ spaceSlug }, { db });
   if (!overview) return null;

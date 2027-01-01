@@ -13,7 +13,11 @@ const restoreSpaceContextSectionsAfterWithdrawnProposal = vi.hoisted(() =>
 const restoreOrphanProposedSpaceContextSections = vi.hoisted(() => vi.fn());
 
 vi.mock('../queries', () => ({ listSpaceContextSections }));
-vi.mock('../../../space/server/queries', () => ({ findSpaceBySlug }));
+// Only the row-only read is there to call: the full space read, which also
+// loads every document of the space, is not.
+vi.mock('../../../space/server/queries', () => ({
+  findSpaceShellBySlug: findSpaceBySlug,
+}));
 vi.mock('../../../governance/server/resolve-document-proposal-status', () => ({
   fetchProposalOutcomeSetsForSpace,
 }));
