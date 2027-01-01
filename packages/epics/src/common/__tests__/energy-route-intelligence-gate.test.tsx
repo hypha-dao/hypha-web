@@ -229,6 +229,8 @@ const TEST_AND_DOCS_ALLOWLIST = [
   'apps/web/src/lib/white-label/__tests__/messages-tab.test.ts',
   // Asserts which people search a host's Messages list asks for.
   'apps/web/src/components/white-label/__tests__/messages-people-search.test.tsx',
+  // Mocks the hook to render the mobile tab bar.
+  'packages/epics/src/people/components/__tests__/mobile-tab-bar-focus.test.tsx',
 ];
 
 function walkSourceFiles(dir: string, acc: string[] = []): string[] {

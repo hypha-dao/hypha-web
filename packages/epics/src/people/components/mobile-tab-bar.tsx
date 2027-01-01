@@ -42,10 +42,7 @@ import {
   splitFocusMobileSections,
 } from '../../common/app-layout-mode';
 import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-from-pathname';
-import {
-  useAppLayoutMode,
-  useRecentSpaceSlug,
-} from '../../common/use-app-layout-mode';
+import { useAppLayoutMode } from '../../common/use-app-layout-mode';
 import {
   toScreenLinkPrefetch,
   useEnergyOverviewIdleGate,
@@ -189,13 +186,9 @@ export function MobileTabBar({
     setCreateOpen(false);
   }, [pathname]);
 
-  const routeSpaceSlug = getDhoSpaceSlugFromPathname(pathname);
-  const recentSpaceSlug = useRecentSpaceSlug();
+  // Space tabs only inside a space. Every other screen keeps the member bar.
+  const menuSlug = getDhoSpaceSlugFromPathname(pathname);
   const layoutMode = useAppLayoutMode();
-  const menuSlug =
-    layoutMode === 'focus'
-      ? routeSpaceSlug ?? recentSpaceSlug ?? undefined
-      : routeSpaceSlug;
   const { space, isLoading: spaceLoading } = useSpaceBySlug(menuSlug ?? '');
   const { data: spaceEnergy } = useSpaceEnergy(menuSlug);
   const spaceMenu = useMemo((): Array<{
@@ -293,7 +286,7 @@ export function MobileTabBar({
   );
   const FocusNounIcon = FOCUS_NOUN_ICONS[spaceNoun.kind];
   // While the focused space is still loading, keep today's bar off so Network
-  // does not flash in. With no space at all, fall back to today's bar.
+  // does not flash in. Outside a space, fall back to today's bar.
   const showMemberTabs =
     !useFocusBar &&
     !(layoutMode === 'focus' && Boolean(menuSlug) && (spaceLoading || space));
@@ -431,7 +424,7 @@ export function MobileTabBar({
       ? focusMobileSecondaryItems({
           overflowActive: focusMoreActive,
           overflow: focusMenu?.more ?? [],
-          onSpaceRoute: Boolean(routeSpaceSlug),
+          onSpaceRoute: Boolean(menuSlug),
           memberStrip: memberSecondaryStrip,
         })
       : layoutMode === 'expanded'
