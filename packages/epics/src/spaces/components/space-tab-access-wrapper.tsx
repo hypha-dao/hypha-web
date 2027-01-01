@@ -90,7 +90,11 @@ export function SpaceTabAccessWrapper({
   useBootHold('space-access', holdAccess, ACCESS_HOLD_MS);
 
   if (accessPending) {
-    if (holdAccess) return null;
+    // Blank only under the splash. With a fallback of its own the screen
+    // shows it once the splash is not covering: on a visit that opened on a
+    // server-painted screen that is the first HTML, so the space does not
+    // open on its cover over an empty page.
+    if (holdAccess && (bootCovering || !pendingFallback)) return null;
     return (
       pendingFallback ?? (
         <div

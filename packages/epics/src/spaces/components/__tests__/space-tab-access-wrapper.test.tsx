@@ -5,6 +5,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const gate = vi.hoisted(() => ({
+  bootCovering: false,
   authLoading: false,
   access: 3 as number | undefined,
   discoverabilityLoading: false,
@@ -43,7 +44,7 @@ vi.mock('../../utils/transparency-access', () => ({
 }));
 vi.mock('../../../common/use-boot-hold', () => ({
   useBootHold: () => undefined,
-  useBootCovering: () => false,
+  useBootCovering: () => gate.bootCovering,
 }));
 
 import { SpaceTabAccessWrapper } from '../space-tab-access-wrapper';
@@ -57,6 +58,7 @@ const tree = (
 describe('SpaceTabAccessWrapper first paint', () => {
   afterEach(() => {
     cleanup();
+    gate.bootCovering = false;
     gate.authLoading = false;
     gate.access = 3;
     gate.discoverabilityLoading = false;
@@ -91,5 +93,44 @@ describe('SpaceTabAccessWrapper first paint', () => {
     const view = render(tree);
     expect(view.getByText('space-activity')).toBeTruthy();
     expect(view.queryByText('pending-skeleton')).toBeNull();
+  });
+});
+
+describe('SpaceTabAccessWrapper holding the opening frame (overview)', () => {
+  const overview = (
+    <SpaceTabAccessWrapper
+      spaceSlug="hypha-collective"
+      holdWhilePending
+      pendingFallback={<p>overview-mask</p>}
+    >
+      <p>space-activity</p>
+    </SpaceTabAccessWrapper>
+  );
+
+  afterEach(() => {
+    cleanup();
+    gate.bootCovering = false;
+    gate.directPending = false;
+  });
+
+  it('stays blank while the frame covers the screen', () => {
+    gate.bootCovering = true;
+    expect(renderToStaticMarkup(overview)).toBe('');
+  });
+
+  it('server HTML of a server-painted visit carries the mask of the screen', () => {
+    const html = renderToStaticMarkup(overview);
+    expect(html).toContain('overview-mask');
+    expect(html).not.toContain('space-activity');
+  });
+
+  it('without a mask of its own it stays blank while pending, as before', () => {
+    gate.directPending = true;
+    const view = render(
+      <SpaceTabAccessWrapper spaceSlug="hypha-collective" holdWhilePending>
+        <p>space-activity</p>
+      </SpaceTabAccessWrapper>,
+    );
+    expect(view.container.innerHTML).toBe('');
   });
 });

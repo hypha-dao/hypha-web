@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  bootCoversScreen,
   bootHoldCount,
+  bootLeavesOnServerPaint,
+  bootOpenedOnServerPaint,
   bootSplashShouldLeave,
   countBootReady,
   holdBoot,
@@ -73,5 +76,50 @@ describe('boot ready', () => {
     markBootReady('page');
     markBootReady('page');
     expect(countBootReady(['page'])).toBe(1);
+  });
+});
+
+describe('screens the opening frame leaves with the server HTML', () => {
+  it.each([
+    '/en/dho/hypha-platform',
+    '/en/dho/hypha-platform/overview',
+    '/pt/dho/hypha-platform/agreements/proposal/ratify-compass',
+    '/en/network',
+    '/de/network/exchange',
+  ])('%s is painted by the server', (pathname) => {
+    expect(bootLeavesOnServerPaint(pathname)).toBe(true);
+  });
+
+  it.each([
+    '',
+    '/',
+    '/en',
+    '/en/home',
+    '/en/messages',
+    '/en/my-wallet',
+    '/en/my-spaces',
+    '/en/profile/someone',
+    '/en/networking',
+    '/en/dho',
+    '/dho/hypha-platform/overview',
+    '/wl/7/en/overview',
+  ])('%s keeps waiting for the browser', (pathname) => {
+    expect(bootLeavesOnServerPaint(pathname)).toBe(false);
+  });
+
+  // No `window` in this file: these are the server's answers, from the path
+  // it renders. The browser's first render gives the same ones from the
+  // address of the document.
+  it('the server renders a space with its masks, not blank under the frame', () => {
+    expect(bootOpenedOnServerPaint('/en/dho/hypha-platform/overview')).toBe(
+      true,
+    );
+    expect(bootCoversScreen('/en/dho/hypha-platform/overview')).toBe(false);
+  });
+
+  it('the server renders Home blank under the frame, as before', () => {
+    expect(bootOpenedOnServerPaint('/en/home')).toBe(false);
+    expect(bootCoversScreen('/en/home')).toBe(true);
+    expect(bootCoversScreen(null)).toBe(true);
   });
 });

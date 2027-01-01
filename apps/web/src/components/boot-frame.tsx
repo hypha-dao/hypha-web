@@ -11,11 +11,13 @@ import {
 
 import {
   bootHoldCount,
+  bootOpenedOnServerPaint,
   bootSplashShouldLeave,
   countBootReady,
   dismissBoot,
   getBootVersion,
   isBootDismissed,
+  isBootMarked,
   markBootReady,
   noteBootPath,
   subscribeBootReady,
@@ -38,6 +40,16 @@ import { cn } from '@hypha-platform/ui-utils';
 const BOOT_LIMIT_MS = 12_000;
 /** Let the bar reach the end before the frame leaves. */
 const FINISH_MS = 320;
+
+/**
+ * A server-painted screen (`bootLeavesOnServerPaint`): the frame leaves as
+ * soon as the screen's HTML is in the document. `PageMessageScope` renders the
+ * `data-boot-page` mark with that HTML, and this rule needs no JavaScript, so
+ * the screen is visible while the scripts are still on their way. A browser
+ * without `:has()` keeps the frame until this component has hydrated.
+ */
+const LEAVE_ON_PAINT_CSS =
+  "body:has([data-boot-page]) [data-boot-leaves='paint']{display:none}";
 
 function formatSpaceLabel(template: string, name: string): string {
   return template.replace(/\{name\}/g, name);
@@ -137,11 +149,16 @@ export function BootFrame({
   const holds = bootHoldCount();
   const [forced, setForced] = useState(false);
   const [gone, setGone] = useState(false);
-  const complete = bootSplashShouldLeave({
-    forced,
-    gatesReady: gates.length === 0 || readyCount === gates.length,
-    holds,
-  });
+  // Same answer on the server and in the browser's first render: both read
+  // the address of the document.
+  const leavesOnPaint = bootOpenedOnServerPaint(pathname);
+  const complete = leavesOnPaint
+    ? forced || isBootMarked('page')
+    : bootSplashShouldLeave({
+        forced,
+        gatesReady: gates.length === 0 || readyCount === gates.length,
+        holds,
+      });
 
   useEffect(() => {
     let cancelled = false;
@@ -158,12 +175,18 @@ export function BootFrame({
 
   useEffect(() => {
     if (!complete) return;
+    if (leavesOnPaint) {
+      // The style rule has already taken the frame off the screen.
+      dismissBoot();
+      setGone(true);
+      return;
+    }
     const timer = window.setTimeout(() => {
       dismissBoot();
       setGone(true);
     }, FINISH_MS);
     return () => window.clearTimeout(timer);
-  }, [complete]);
+  }, [complete, leavesOnPaint]);
 
   // Paint until `gone` — do not hide on `isBootDismissed()` mid-exit; that
   // skipped the finish bar and flashed white on mobile redirects.
@@ -187,12 +210,14 @@ export function BootFrame({
       aria-busy="true"
       data-boot-surface={surface.kind}
       data-boot-theme={dark ? 'dark' : 'light'}
+      data-boot-leaves={leavesOnPaint ? 'paint' : undefined}
       suppressHydrationWarning
       className={cn(
         'fixed inset-0 z-[80] flex flex-col items-center justify-center gap-7 bg-page-background text-foreground',
         dark && 'dark',
       )}
     >
+      {leavesOnPaint ? <style>{LEAVE_ON_PAINT_CSS}</style> : null}
       {isSpace ? (
         <BootSpaceMark slug={surface.slug} onBrand={onSpaceBrand} />
       ) : (
