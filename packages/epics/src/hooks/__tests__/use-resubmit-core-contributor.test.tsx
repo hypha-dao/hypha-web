@@ -40,12 +40,15 @@ type FormValues = {
   durationValue: number;
   durationUnit: string;
   timeCommitmentPercent?: number | string;
-  compensationPeriod: string;
+  compensationPeriod?: string;
   payouts: { amount: string; token: string }[];
   responsibilities: { text: string }[];
 };
 
-/** The create form as it opens: nothing chosen for the time commitment. */
+/**
+ * The create form as it opens: nothing chosen for the time commitment or the
+ * compensation period, and one blank compensation row.
+ */
 function useCoreContributorCreateForm() {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema) as unknown as Resolver<FormValues>,
@@ -57,7 +60,7 @@ function useCoreContributorCreateForm() {
       durationValue: 6,
       durationUnit: 'months',
       timeCommitmentPercent: undefined,
-      compensationPeriod: 'month',
+      compensationPeriod: undefined,
       payouts: [{ amount: '', token: '' }],
       responsibilities: [{ text: '' }],
     },
@@ -192,5 +195,36 @@ describe('resubmitting a Core Contributor proposal', () => {
       roleTitle: 'Community steward',
       timeCommitmentPercent: 30,
     });
+  });
+
+  it('reopens a role that stated no compensation with both fields empty, and publishes it as it is', async () => {
+    const { result } = await openResubmit({
+      ...savedRole(45),
+      compensationPeriod: null,
+      payouts: [],
+    });
+    const onValid = vi.fn();
+    const onInvalid = vi.fn();
+
+    // Nothing is filled in for the role: the form keeps what it opened with.
+    expect(result.current.form.getValues('compensationPeriod')).toBeUndefined();
+    expect(result.current.form.getValues('payouts')).toEqual([
+      { amount: '', token: '' },
+    ]);
+    await waitFor(() =>
+      expect(result.current.form.formState.isValidating).toBe(false),
+    );
+    expect(result.current.errors.compensationPeriod).toBeUndefined();
+    expect(result.current.errors.payouts).toBeUndefined();
+    await act(async () => {
+      await result.current.form.handleSubmit(onValid, onInvalid)();
+    });
+
+    expect(onInvalid).not.toHaveBeenCalled();
+    expect(onValid).toHaveBeenCalledTimes(1);
+    const published = onValid.mock.calls[0]![0] as Record<string, unknown>;
+    expect(published.roleTitle).toBe('Community steward');
+    expect(published.payouts).toEqual([]);
+    expect(published.compensationPeriod).toBeUndefined();
   });
 });

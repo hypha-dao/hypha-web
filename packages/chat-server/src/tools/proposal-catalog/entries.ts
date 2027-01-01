@@ -272,7 +272,7 @@ export const PROPOSAL_CATALOG: Record<string, ProposalCatalogEntry> = {
     prepareStrategy: 'prepare_governance_proposal',
     onChain: true,
     discoveryIntro:
-      'Collect the member, role title, duration, time commitment (percent of full time, 1 to 100), expected compensation (tokens and period), and responsibilities.',
+      'Collect the member, role title, duration, time commitment (percent of full time, 1 to 100), and responsibilities. Expected compensation (tokens and period) is optional: either part can be left out.',
     optionalFields: [
       {
         key: 'recipient',
@@ -319,7 +319,7 @@ export const PROPOSAL_CATALOG: Record<string, ProposalCatalogEntry> = {
         key: 'compensation_period',
         label: 'Compensation period',
         required: false,
-        description: 'week, month, quarter, year, or one_time.',
+        description: 'Optional. week, month, quarter, year, or one_time.',
         fieldType: 'string',
         formSection: 'payouts',
       },
@@ -328,7 +328,7 @@ export const PROPOSAL_CATALOG: Record<string, ProposalCatalogEntry> = {
         label: 'Expected compensation tokens',
         required: false,
         description:
-          'Array of { amount, token } objects (token amounts the member expects). A JSON string of that array is also accepted.',
+          'Optional. Array of { amount, token } objects (token amounts the member expects). A JSON string of that array is also accepted.',
         fieldType: 'string',
         formSection: 'payouts',
       },

@@ -38,6 +38,42 @@ const schemaPayoutRow = z.object({
   ),
 });
 
+function isBlankPayoutRow(row: unknown): boolean {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return false;
+  const { amount, token } = row as { amount?: unknown; token?: unknown };
+  return !String(amount ?? '').trim() && !String(token ?? '').trim();
+}
+
+/**
+ * Expected compensation is optional. A blank row (the form's starter row) is
+ * dropped, so the role can be saved with none; a half-filled row is still
+ * rejected, at its own index.
+ */
+export const schemaCoreContributorPayouts = z
+  .array(
+    z.preprocess(
+      (row) => (isBlankPayoutRow(row) ? undefined : row),
+      schemaPayoutRow.optional(),
+    ),
+  )
+  .optional()
+  .transform((rows) => (rows ?? []).flatMap((row) => (row ? [row] : [])));
+
+/**
+ * The compensation period is optional: blank reads as not given. A value that
+ * is given has to be one of the known periods.
+ */
+export const schemaCoreContributorCompensationPeriod = z.preprocess(
+  (value) => (value === null || value === '' ? undefined : value),
+  z
+    .enum(CORE_CONTRIBUTOR_COMPENSATION_PERIODS, {
+      errorMap: () => ({
+        message: 'Please choose the period this compensation covers.',
+      }),
+    })
+    .optional(),
+);
+
 const schemaResponsibilityRow = z.object({
   text: z.preprocess(
     (val) => (val === undefined || val === null ? '' : String(val)),
@@ -107,14 +143,8 @@ export const schemaCoreContributorRole = z.object({
   }),
   timeCommitmentPercent: schemaCoreContributorTimeCommitmentPercent,
   frequency: z.enum(CORE_CONTRIBUTOR_FREQUENCIES).optional(),
-  compensationPeriod: z.enum(CORE_CONTRIBUTOR_COMPENSATION_PERIODS, {
-    errorMap: () => ({
-      message: 'Please choose the period this compensation covers.',
-    }),
-  }),
-  payouts: z
-    .array(schemaPayoutRow)
-    .min(1, { message: 'At least one token is required' }),
+  compensationPeriod: schemaCoreContributorCompensationPeriod,
+  payouts: schemaCoreContributorPayouts,
   responsibilities: z
     .array(schemaResponsibilityRow)
     .min(1, { message: 'Add at least one responsibility.' })

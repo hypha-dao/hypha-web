@@ -22,6 +22,13 @@ const valid = {
   ],
 };
 
+/** A copy of `value` without the named keys: the fields left out of a form. */
+function without(value: Record<string, unknown>, ...keys: string[]) {
+  return Object.fromEntries(
+    Object.entries(value).filter(([key]) => !keys.includes(key)),
+  );
+}
+
 describe('schemaCoreContributorRole', () => {
   it('accepts a complete role with multiple tokens and responsibilities', () => {
     const parsed = schemaCoreContributorRole.parse({
@@ -51,12 +58,99 @@ describe('schemaCoreContributorRole', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects a missing token payout', () => {
+  it('accepts a role with neither a compensation period nor expected compensation', () => {
+    const parsed = schemaCoreContributorRole.parse(
+      without(valid, 'compensationPeriod', 'payouts', 'frequency'),
+    );
+    expect(parsed.compensationPeriod).toBeUndefined();
+    expect(parsed.payouts).toEqual([]);
+    expect(parsed.roleTitle).toBe('Community steward');
+  });
+
+  it('accepts expected compensation without a period, and a period without compensation', () => {
+    const onlyPayouts = schemaCoreContributorRole.parse(
+      without(valid, 'compensationPeriod'),
+    );
+    expect(onlyPayouts.compensationPeriod).toBeUndefined();
+    expect(onlyPayouts.payouts).toEqual(valid.payouts);
+
+    const onlyPeriod = schemaCoreContributorRole.parse(
+      without(valid, 'payouts'),
+    );
+    expect(onlyPeriod.compensationPeriod).toBe('month');
+    expect(onlyPeriod.payouts).toEqual([]);
+  });
+
+  it.each([[[]], [[{ amount: '', token: '' }]], [[{}]], [undefined]])(
+    'reads the payouts %j as no expected compensation',
+    (payouts) => {
+      const parsed = schemaCoreContributorRole.parse({ ...valid, payouts });
+      expect(parsed.payouts).toEqual([]);
+    },
+  );
+
+  it.each([[''], [null], [undefined]])(
+    'reads the compensation period %j as not given',
+    (compensationPeriod) => {
+      const parsed = schemaCoreContributorRole.parse({
+        ...valid,
+        compensationPeriod,
+      });
+      expect(parsed.compensationPeriod).toBeUndefined();
+    },
+  );
+
+  it('still rejects a compensation period that is not one of the periods', () => {
     const result = schemaCoreContributorRole.safeParse({
       ...valid,
-      payouts: [],
+      compensationPeriod: 'fortnight',
     });
     expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.path).toEqual(['compensationPeriod']);
+      expect(result.error.issues[0]?.message).toBe(
+        'Please choose the period this compensation covers.',
+      );
+    }
+  });
+
+  it('drops a blank row but still rejects a half-filled one, at its own row', () => {
+    const token = '0x2222222222222222222222222222222222222222';
+    const missingToken = schemaCoreContributorRole.safeParse({
+      ...valid,
+      payouts: [
+        { amount: '', token: '' },
+        { amount: '5', token: '' },
+      ],
+    });
+    expect(missingToken.success).toBe(false);
+    if (!missingToken.success) {
+      expect(missingToken.error.issues.map((issue) => issue.path)).toEqual([
+        ['payouts', 1, 'token'],
+      ]);
+    }
+
+    const missingAmount = schemaCoreContributorRole.safeParse({
+      ...valid,
+      payouts: [{ amount: '', token }],
+    });
+    expect(missingAmount.success).toBe(false);
+    if (!missingAmount.success) {
+      expect(missingAmount.error.issues[0]?.path).toEqual([
+        'payouts',
+        0,
+        'amount',
+      ]);
+    }
+
+    const kept = schemaCoreContributorRole.parse({
+      ...valid,
+      payouts: [
+        { amount: '', token: '' },
+        { amount: '5', token },
+      ],
+    });
+    expect(kept.payouts).toEqual([{ amount: '5', token }]);
   });
 
   it('rejects empty responsibilities', () => {
@@ -200,7 +294,14 @@ describe('frequencyFromCompensationPeriod', () => {
   it('maps compensation period onto a stored frequency', () => {
     expect(frequencyFromCompensationPeriod('month')).toBe('monthly');
     expect(frequencyFromCompensationPeriod('week')).toBe('weekly');
+    expect(frequencyFromCompensationPeriod('quarter')).toBe('quarterly');
+    expect(frequencyFromCompensationPeriod('year')).toBe('annually');
     expect(frequencyFromCompensationPeriod('one_time')).toBe('one_time');
+  });
+
+  it('stores the default frequency for a role with no compensation period', () => {
+    expect(frequencyFromCompensationPeriod(undefined)).toBe('monthly');
+    expect(frequencyFromCompensationPeriod(null)).toBe('monthly');
   });
 });
 

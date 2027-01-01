@@ -1041,8 +1041,15 @@
     {
       "idx": 148,
       "version": "7",
-      "when": 1798758727549,
-      "tag": "0148_rsvp_email_choice",
+      "when": 1798797838787,
+      "tag": "0148_core_contributor_optional_compensation_period",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1798815353727,
+      "tag": "0149_rsvp_email_choice",
       "breakpoints": true
     }
   ]

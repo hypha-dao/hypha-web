@@ -32,6 +32,9 @@ import { useTranslations } from 'next-intl';
 import { Cross2Icon, PlusIcon } from '@radix-ui/react-icons';
 import { PercentIcon } from 'lucide-react';
 
+/** Select item that clears the optional compensation period. */
+const NO_COMPENSATION_PERIOD = '__none__';
+
 export const CoreContributorPlugin = ({
   spaceSlug,
   members,
@@ -172,9 +175,16 @@ export const CoreContributorPlugin = ({
             <FormItem>
               <FormLabel className="text-foreground">
                 {t('plugins.coreContributor.compensationPeriod')}
-                <RequirementMark />
               </FormLabel>
-              <Select onValueChange={field.onChange} value={field.value}>
+              <Select
+                // Cleared to an empty string, never undefined: the form
+                // would show the value it was opened with again. The schema
+                // reads the empty string as no period.
+                onValueChange={(value) =>
+                  field.onChange(value === NO_COMPENSATION_PERIOD ? '' : value)
+                }
+                value={field.value ?? ''}
+              >
                 <FormControl>
                   <SelectTrigger>
                     <SelectValue
@@ -185,6 +195,10 @@ export const CoreContributorPlugin = ({
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
+                  {/* Optional: choosing the placeholder clears the period. */}
+                  <SelectItem value={NO_COMPENSATION_PERIOD}>
+                    {t('plugins.coreContributor.compensationPeriodPlaceholder')}
+                  </SelectItem>
                   {CORE_CONTRIBUTOR_COMPENSATION_PERIODS.map((value) => (
                     <SelectItem key={value} value={value}>
                       {t(`plugins.coreContributor.periods.${value}`)}
@@ -204,6 +218,7 @@ export const CoreContributorPlugin = ({
             tokens={tokens}
             name="payouts"
             label={t('plugins.coreContributor.compensation')}
+            markRequired={false}
           />
         </Skeleton>
       </div>
