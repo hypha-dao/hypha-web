@@ -8,6 +8,8 @@ import {
 import type { CreateSpaceInput, UpdateSpaceInput } from '../types';
 import { eq } from 'drizzle-orm';
 import type { DatabaseInstance } from '@hypha-platform/core/server';
+import type { TransactionalDatabase } from '../../common/server/types';
+import { releaseFormHold } from '../../space-index/server/store';
 import { spaces } from '@hypha-platform/storage-postgres';
 import { parseCapitalKeys } from '../../network/capitals';
 import { writeSpaceCapitals } from '../../network/exchange-capitals';
@@ -50,7 +52,14 @@ function takeExchangeCapitals<
 
 export const createSpace = async (
   { title, slug: maybeSlug, ...rest }: CreateSpaceInput,
-  { db }: { db: DatabaseInstance },
+  {
+    db,
+    formHoldOf,
+  }: {
+    db: DatabaseInstance;
+    /** The person whose create form may hold the slug (`sub`): given up as the Space is written. */
+    formHoldOf?: string;
+  },
 ) => {
   const { capitals, rest: spaceFields } = takeExchangeCapitals(rest);
   const { screenLayout: incomingLayout, ...insertFields } = spaceFields;
@@ -72,17 +81,34 @@ export const createSpace = async (
       : defaultNewSpaceScreenLayout(),
   );
 
-  const [newSpace] = await db
-    .insert(spaces)
-    .values({
-      title,
-      slug,
-      ...insertFields,
-      ...normalizedLocation,
-      ...locatedAtPatch,
-      screenLayout,
-    })
-    .returning();
+  const insert = (on: DatabaseInstance) =>
+    on
+      .insert(spaces)
+      .values({
+        title,
+        slug,
+        ...insertFields,
+        ...normalizedLocation,
+        ...locatedAtPatch,
+        screenLayout,
+      })
+      .returning();
+
+  // The index's trigger refuses the insert while any live reservation has the slug, the person's
+  // own included: it goes in the same transaction, so nobody can take the slug in between.
+  const [newSpace] = formHoldOf
+    ? await (db as TransactionalDatabase).transaction(async (tx) => {
+        // In a savepoint: if this fails, the insert still runs, as without a hold.
+        try {
+          await tx.transaction((savepoint) =>
+            releaseFormHold(slug, formHoldOf, { db: savepoint }),
+          );
+        } catch (error) {
+          console.warn('[spaces/create] slug hold not released', error);
+        }
+        return insert(tx);
+      })
+    : await insert(db);
 
   if (!newSpace) {
     throw new Error('Failed to create space');

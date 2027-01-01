@@ -233,7 +233,7 @@ export const SpaceForm = ({
     exists: slugExists,
     spaceId: foundSpaceId,
     isLoading: slugIsChecking,
-  } = useSpaceBySlugExists(slug ?? '');
+  } = useSpaceBySlugExists(slug ?? '', { creating: spaceId === -1 });
 
   const categoryOptions = React.useMemo(() => categoryGroupOptions, []);
 

@@ -84,6 +84,11 @@ describe('createVerifiedSpace', () => {
   it('accepts a valid id and address and writes the Space', async () => {
     await expect(run()).resolves.toEqual({ id: 1 });
     expect(mocks.createSpace).toHaveBeenCalledTimes(1);
+    // The account whose form hold is given up as the Space is written.
+    expect(mocks.createSpace).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ formHoldOf: 'did:1' }),
+    );
   });
 
   it('accepts the address in another letter case', async () => {

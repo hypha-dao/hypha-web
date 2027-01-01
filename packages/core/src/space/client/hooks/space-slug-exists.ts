@@ -15,6 +15,10 @@ export async function fetchSpaceSlugExists(
   return (await res.json()) as SpaceSlugExists;
 }
 
+/** Signed in, so that the person's own left-over hold does not read as taken. */
+export const asPerson = (authToken?: string | null) =>
+  authToken ? { headers: { Authorization: `Bearer ${authToken}` } } : {};
+
 export class SpaceSlugTakenError extends Error {
   constructor() {
     super('A Space with this link exists already.');
@@ -36,12 +40,14 @@ export async function assertSpaceSlugFree(
     endpoint: string,
     init?: RequestInit,
   ) => Promise<SpaceSlugExists> = fetchSpaceSlugExists,
+  authToken?: string | null,
 ): Promise<void> {
   if (!slug) return;
   let found: SpaceSlugExists;
   try {
     found = await check(spaceSlugExistsEndpoint(slug), {
       cache: 'no-store',
+      ...asPerson(authToken),
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
   } catch (error) {

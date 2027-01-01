@@ -20,6 +20,7 @@ export type { NetworkGrowth } from '../network-growth';
 export * from './organizational-guidance';
 export * from './mutations';
 export * from './create-verified-space';
+export * from './form-slug-hold';
 export * from './space-identity-errors';
 export * from './space-member-invites';
 export * from './web3';

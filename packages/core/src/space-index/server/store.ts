@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, like, ne, sql } from 'drizzle-orm';
 import {
   HYPHA_CHANNEL_ID,
   spaceOwners,
@@ -23,6 +23,91 @@ import type { DbConfig } from '../../common/server/types';
  *
  * Each step is one conditional write, so two channels asking at once get one answer.
  */
+
+/**
+ * A hold of the Hypha app's own create form starts its `operation_id` with this: it has no app
+ * operation, and is never turned into an `owned` row.
+ */
+export const FORM_HOLD_PREFIX = 'hypha-form:';
+
+/** The reservations of this person that the Hypha create form made. */
+const formHoldsOf = (sub: string) =>
+  and(
+    eq(spaceSlugs.state, 'reserved'),
+    eq(spaceSlugs.channelId, HYPHA_CHANNEL_ID),
+    eq(spaceSlugs.reservedForSub, sub),
+    like(spaceSlugs.operationId, `${FORM_HOLD_PREFIX}%`),
+  );
+
+/** How many names the create form holds for this person now, leaving `except` out. */
+export async function countFormHolds(
+  sub: string,
+  { now, except }: { now: Date; except: string },
+  { db }: DbConfig,
+): Promise<number> {
+  const [row] = await db
+    .select({ held: sql<number>`count(*)::int` })
+    .from(spaceSlugs)
+    .where(
+      and(
+        formHoldsOf(sub),
+        gt(spaceSlugs.expiresAt, now),
+        ne(spaceSlugs.slug, except),
+      ),
+    );
+  return row?.held ?? 0;
+}
+
+/**
+ * Reserve the slug for this person's create form, unless it already holds `max` other names. One person's
+ * requests take turns, so the count cannot be passed by asking many at once.
+ */
+export async function reserveFormSlug(
+  slug: string,
+  sub: string,
+  {
+    now,
+    until,
+    max,
+    operationId,
+  }: {
+    now: Date;
+    until: { retryFrom: Date; expiresAt: Date };
+    max: number;
+    operationId: string;
+  },
+  { db }: DbConfig,
+): Promise<'held' | 'taken' | 'skipped'> {
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`${FORM_HOLD_PREFIX}${sub}`}))`,
+    );
+    const on = { db: tx as unknown as DbConfig['db'] };
+    if ((await countFormHolds(sub, { now, except: slug }, on)) >= max)
+      return 'skipped';
+    const reserved = await reserveSlug(
+      slug,
+      { channelId: HYPHA_CHANNEL_ID, operationId, sub },
+      { now, until },
+      on,
+    );
+    return reserved ? 'held' : 'taken';
+  });
+}
+
+/**
+ * Give up any hold of the slug that this person's create form made, whichever try made it: for the
+ * transaction that writes their Space. A try that ends releases only its own (`releaseSlug`).
+ */
+export async function releaseFormHold(
+  slug: string,
+  sub: string,
+  { db }: DbConfig,
+): Promise<void> {
+  await db
+    .delete(spaceSlugs)
+    .where(and(eq(spaceSlugs.slug, slug), formHoldsOf(sub)));
+}
 
 /** An app operation of a channel, and the person it is for. */
 export type SlugHolder = {
@@ -246,19 +331,27 @@ export async function claimSpace(
  * Whether a slug no Hypha Space has is taken all the same: by a Space of another channel, by an
  * app operation's claim whose Space is not saved yet, or by a live reservation. For the Hypha app's
  * own check before a Space is created or renamed.
+ *
+ * `sub`: the person asking. A hold their own create form left behind does not count once they may
+ * take the slug again.
  */
 export async function isSlugTakenBeyondHypha(
   slug: string,
-  { now }: { now: Date },
+  { now, sub = null }: { now: Date; sub?: string | null },
   { db }: DbConfig,
 ): Promise<boolean> {
+  const at = now.toISOString();
   const [row] = await db
     .select({
       taken: sql<boolean>`(${spaceSlugs.state} = 'owned' and (${
         spaceSlugs.channelId
       } <> ${HYPHA_CHANNEL_ID}::uuid or ${spaceSlugs.operationId} is not null))
         or (${spaceSlugs.state} = 'reserved'
-          and ${spaceSlugs.expiresAt} > ${now.toISOString()}::timestamptz)`,
+          and ${spaceSlugs.expiresAt} > ${at}::timestamptz
+          and not coalesce(${spaceSlugs.reservedForSub} = ${sub}::text
+            and ${spaceSlugs.channelId} = ${HYPHA_CHANNEL_ID}::uuid
+            and ${spaceSlugs.operationId} like ${`${FORM_HOLD_PREFIX}%`}
+            and ${spaceSlugs.retryFrom} <= ${at}::timestamptz, false))`,
     })
     .from(spaceSlugs)
     .where(eq(spaceSlugs.slug, slug))

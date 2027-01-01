@@ -6,11 +6,13 @@ import {
   findOwnedSlugs as findOwnedSlugsQuery,
   isSlugFree as isSlugFreeQuery,
   isSlugTakenBeyondHypha as isSlugTakenBeyondHyphaQuery,
+  reserveFormSlug as reserveFormSlugQuery,
   releaseSlug as releaseSlugQuery,
   reserveSlug as reserveSlugQuery,
 } from '../space-index/server/store';
 import { connectionFor } from './connection';
 
+export { FORM_HOLD_PREFIX } from '../space-index/server/store';
 export type { SlugHolder } from '../space-index/server/store';
 import type { ServiceActor } from './types';
 
@@ -73,4 +75,12 @@ export function isSlugTakenBeyondHypha(
 
 export function findOwnedSlugs(channelId: string, slugs: readonly string[]) {
   return findOwnedSlugsQuery(channelId, slugs, platform());
+}
+
+export function reserveFormSlug(
+  slug: string,
+  sub: string,
+  at: Parameters<typeof reserveFormSlugQuery>[2],
+) {
+  return reserveFormSlugQuery(slug, sub, at, platform());
 }
