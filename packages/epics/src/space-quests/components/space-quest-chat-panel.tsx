@@ -324,8 +324,9 @@ export function SpaceQuestChatBody({
             data-testid="quest-chat-agent-chip"
             onClick={() => {
               const prefix = `@${agentLabel} `;
-              if (!session.input.startsWith(prefix)) {
-                session.onInputChange(`${prefix}${session.input}`);
+              const current = session.readInput?.() ?? session.input;
+              if (!current.startsWith(prefix)) {
+                session.onInputChange(`${prefix}${current}`);
               }
             }}
             className="inline-flex items-center gap-1 border border-foreground/50 bg-background px-2 py-0.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-neutral-3"
@@ -359,19 +360,66 @@ export function SpaceQuestChatBody({
         }
       />
       <HumanChatPanelErrorBoundary key="quest-draft-composer">
-        <HumanChatPanelChatBar
-          value={session.input}
-          onChange={session.onInputChange}
-          onSend={session.onSend}
+        <SpaceQuestChatComposer
+          session={session}
           placeholder={tChat('placeholder')}
           mentionCandidates={mentionCandidates}
-          mentionPickerEnabled={mentionCandidates.length > 0}
           getMentionComposerLabel={getMentionComposerLabel}
           draftAttachments={draftAttachments}
           onDraftAttachmentsChange={setDraftAttachments}
         />
       </HumanChatPanelErrorBoundary>
     </div>
+  );
+}
+
+/**
+ * The quest chat composer. A session with `onComposerInput` keeps the text in
+ * the composer, so typing renders neither the quest page nor the panel.
+ */
+function SpaceQuestChatComposer({
+  session,
+  placeholder,
+  mentionCandidates,
+  getMentionComposerLabel,
+  draftAttachments,
+  onDraftAttachmentsChange,
+}: {
+  session: SpaceQuestDraftPanelSession;
+  placeholder: string;
+  mentionCandidates: ChatMentionCandidate[];
+  getMentionComposerLabel: (
+    member: ChatMentionCandidate,
+    resolvedComposerLabel?: string,
+  ) => string;
+  draftAttachments: ChatDraftAttachment[];
+  onDraftAttachmentsChange: (next: ChatDraftAttachment[]) => void;
+}) {
+  const isolated = Boolean(session.onComposerInput);
+  const resetId = session.inputResetId ?? 0;
+  // The composer mounts again when the chat tab or the panel is reopened.
+  // `session.input` does not carry keystrokes, so start from what the person
+  // had typed until the page next replaces the text.
+  const [mounted] = useState(() => ({
+    text: session.readInput?.() ?? session.input,
+    resetId,
+  }));
+  const value =
+    isolated && resetId === mounted.resetId ? mounted.text : session.input;
+
+  return (
+    <HumanChatPanelChatBar
+      value={value}
+      composerResetId={isolated ? resetId : undefined}
+      onChange={session.onComposerInput ?? session.onInputChange}
+      onSend={session.onSend}
+      placeholder={placeholder}
+      mentionCandidates={mentionCandidates}
+      mentionPickerEnabled={mentionCandidates.length > 0}
+      getMentionComposerLabel={getMentionComposerLabel}
+      draftAttachments={draftAttachments}
+      onDraftAttachmentsChange={onDraftAttachmentsChange}
+    />
   );
 }
 

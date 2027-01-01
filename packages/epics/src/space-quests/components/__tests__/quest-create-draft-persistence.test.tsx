@@ -2231,4 +2231,69 @@ describe('quest create draft persistence', () => {
       screen.getByTestId('draft-section-target-date').textContent,
     ).toContain('20 November 2026');
   });
+
+  it('keeps helper typing out of the page and sends what was typed', async () => {
+    const typed = 'typed-sentinel 987654321';
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ reply: 'Noted.', helper: null }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      render(<SpaceQuestCreateDraft spaceSlug={SPACE} />);
+
+      const session = () =>
+        harness.setSpaceQuestDraft.mock.calls.at(-1)?.[0] as
+          | {
+              input: string;
+              inputResetId?: number;
+              messages?: { role: string; text: string }[];
+              onComposerInput?: (value: string) => void;
+              readInput?: () => string;
+              onSend: () => void;
+            }
+          | null
+          | undefined;
+      await waitFor(() => {
+        expect(session()?.onComposerInput).toEqual(expect.any(Function));
+      });
+      // Let the first autosave and the helper's opening settle.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      const published = harness.setSpaceQuestDraft.mock.calls.length;
+      const resetIdBeforeTyping = session()?.inputResetId;
+
+      // One call per keystroke, the way the composer reports them.
+      await act(async () => {
+        for (let end = 1; end <= typed.length; end += 1) {
+          session()?.onComposerInput?.(typed.slice(0, end));
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+
+      // No new session was published: the page and the panel did not render.
+      expect(harness.setSpaceQuestDraft.mock.calls.length).toBe(published);
+      expect(session()?.readInput?.()).toBe(typed);
+      expect(session()?.input).toBe('');
+      expect(session()?.inputResetId).toBe(resetIdBeforeTyping);
+
+      act(() => session()?.onSend());
+
+      await waitFor(() => {
+        expect(
+          session()?.messages?.some(
+            (message) => message.role === 'user' && message.text === typed,
+          ),
+        ).toBe(true);
+      });
+      // Sending clears the composer through a new reset id.
+      expect(session()?.readInput?.()).toBe('');
+      expect(session()?.input).toBe('');
+      expect(session()?.inputResetId).not.toBe(resetIdBeforeTyping);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
