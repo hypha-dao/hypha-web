@@ -590,6 +590,8 @@ export function useRsvp({
     setLinkSentTo(null);
     setEmailProblem(null);
     if (!accountId) {
+      // The session ended: there is no account left to check.
+      setNotice((last) => (last?.code === 'check_failed' ? null : last));
       if (reopen.current) {
         reopen.current = false;
         now.current.auth.openSignIn();

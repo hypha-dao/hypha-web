@@ -249,6 +249,18 @@ describe('a guest', () => {
     expect(auth.openSignIn).not.toHaveBeenCalled();
   });
 
+  it('whose session has ended sees the empty form, without a failed check', async () => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(no('unauthorized'));
+    const page = await show();
+    expect(screen.getByText(/could not check if you are/)).toBeTruthy();
+    auth = { ...auth, accountId: null };
+    page.rerender(form());
+    await act(async () => {});
+    expect(screen.queryByText(/could not check if you are/)).toBeNull();
+    expect(screen.getByLabelText('First name')).toBeTruthy();
+  });
+
   it('must give a last name before signing in', async () => {
     await show();
     type('First name', 'Ada');
