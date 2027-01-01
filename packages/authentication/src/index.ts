@@ -5,5 +5,6 @@ export * from './resolve-post-auth-redirect-path';
 export * from './shared/types';
 export * from './provider';
 export * from './use-authentication';
+export * from './sign-out-state';
 export * from './use-access-token-ready';
 export * from './anonymous';

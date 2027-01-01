@@ -40,6 +40,7 @@ export function useAnonymousAuthentication() {
       logout: async (_redirect: boolean = true): Promise<void> => undefined,
       isLoggingIn,
       setLoggingIn,
+      isLoggingOut: false,
       getAccessToken: noToken,
       exportWallet: asyncNoop,
       isModalOpen: false,
