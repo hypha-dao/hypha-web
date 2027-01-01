@@ -9,6 +9,7 @@ import {
   preferredSpaceSlug,
   rootEntryPath,
   useMemberIntelligence,
+  useRecentSpaceOwner,
 } from '@hypha-platform/epics';
 
 /** Memberships that never return must not leave the blank root page up. */
@@ -40,6 +41,9 @@ export function RootEntryRedirect({ lang }: { lang: string }) {
   );
 
   const [gaveUp, setGaveUp] = useState(false);
+  // The visit history read below is the signed-in member's own, and is there
+  // once it is known who that is: this renders again then.
+  useRecentSpaceOwner();
   const hasVisitedSpace = isAuthenticated && preferredSpaceSlug() != null;
   // Authenticated + no JWT yet: useMemberIntelligence has a null key and
   // reports isLoading=false. Wait for the token (or its failure) before

@@ -1,3 +1,9 @@
+export {
+  openRsvpEmailLink,
+  setMyRsvpEmail,
+  type RsvpEmailConfirmation,
+  type RsvpEmailLink,
+} from './email-choice';
 export { sendDueRsvpEmail, type RsvpEmail } from './emails';
 export { getRsvpExport, type RsvpExport } from './export';
 export {

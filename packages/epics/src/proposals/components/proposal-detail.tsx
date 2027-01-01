@@ -512,6 +512,8 @@ type ProposalDetailProps = ProposalHeadProps & {
    * by default, so the main app is unchanged.
    */
   readOnly?: boolean;
+  /** Closes the proposal in place (a modal opened outside the space) instead of navigating to `closeUrl`. */
+  onClose?: () => void;
 };
 
 type DocumentsArrays = {
@@ -550,6 +552,7 @@ export const ProposalDetail = ({
   membersForWhitelist,
   spacesForWhitelist,
   readOnly = false,
+  onClose,
 }: ProposalDetailProps) => {
   const tProposalDetails = useTranslations('ProposalDetails');
   const pathname = usePathname();
@@ -1419,17 +1422,19 @@ export const ProposalDetail = ({
             className="px-0 md:px-3"
             preferBack
             onClose={
-              label === 'Quest' &&
+              onClose ??
+              (label === 'Quest' &&
               spaceSlug.length > 0 &&
               pathname.includes(`/dho/${spaceSlug}/quests/`)
                 ? closeStaleQuestOverlay
-                : undefined
+                : undefined)
             }
           />
         </div>
       </div>
       <div className="flex min-w-0 gap-2 justify-between">
         <ProposalHead
+          spaceSlug={spaceSlug}
           creator={creator}
           title={title}
           commitment={commitment}

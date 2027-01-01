@@ -35,8 +35,16 @@ export async function getRsvpExport(
   const csv = rsvpExportCsv(
     formOf(event),
     found.map(
-      ({ profileSlug, hasProfile, isNew, referrerSlug, ...registration }) => ({
+      ({
+        profileSlug,
+        hasProfile,
+        isNew,
+        referrerSlug,
+        emailLinkNonce,
+        ...registration
+      }) => ({
         ...registration,
+        emailWaiting: emailLinkNonce !== null,
         profileUrl: profileUrl(profileSlug),
         member: !hasProfile ? 'no profile yet' : isNew ? 'new' : 'existing',
         referrerUrl: profileUrl(referrerSlug),

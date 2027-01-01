@@ -1,4 +1,4 @@
-import { desc, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { spaceQuestDrafts, spaces } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
 import { proposalDraftResumeHref, questDraftResumeHref } from '../paths';
@@ -9,6 +9,9 @@ import { findProposalDrafts } from './store';
 /** At most this many drafts come back from `listMyDrafts`. */
 export const MY_DRAFTS_MAX = 100;
 
+/** At most this many spaces can be named in `spaceSlugs`. */
+export const MY_DRAFTS_SPACES_MAX = 200;
+
 export type ListMyDraftsInput = {
   /** The signed-in person: only their own drafts are read. */
   personId: number;
@@ -16,6 +19,12 @@ export type ListMyDraftsInput = {
   lang?: string;
   /** How many to return, newest first (1 to `MY_DRAFTS_MAX`). */
   limit?: number;
+  /**
+   * Only the person's drafts in the spaces with these slugs. Left out: their drafts in every
+   * space. An empty list matches nothing. It only narrows: a draft of someone else in a named
+   * space is still not read.
+   */
+  spaceSlugs?: readonly string[];
   /**
    * Also list quest drafts someone else wrote and invited this person onto (as lead or member),
    * as the Quests tab of a space does. Off by default: "my drafts" are the ones I started.
@@ -30,17 +39,25 @@ export type ListMyDraftsInput = {
  *
  * Only this person's drafts are read: `personId` must be the signed-in person, taken from the
  * session by the caller and never from the request.
+ *
+ * `limit` counts after `spaceSlugs`: the list is the most recently edited drafts of the named
+ * spaces, however many newer drafts the person has elsewhere.
  */
 export async function listMyDrafts(
   {
     personId,
     lang = 'en',
     limit = 50,
+    spaceSlugs,
     includeInvitedQuestDrafts = false,
   }: ListMyDraftsInput,
   { db }: DbConfig,
 ): Promise<MyDraftItem[]> {
   const max = Math.max(1, Math.min(Math.trunc(limit) || 1, MY_DRAFTS_MAX));
+  const slugs = spaceSlugs
+    ? [...new Set(spaceSlugs)].slice(0, MY_DRAFTS_SPACES_MAX)
+    : undefined;
+  if (slugs && slugs.length === 0) return [];
 
   const invited = sql`(
     (${spaceQuestDrafts.payload} #>> '{draft,selectedLeadPersonId}') = ${String(
@@ -52,7 +69,10 @@ export async function listMyDrafts(
   )`;
 
   const [proposalRows, questRows] = await Promise.all([
-    findProposalDrafts({ authorPersonId: personId, limit: max }, { db }),
+    findProposalDrafts(
+      { authorPersonId: personId, spaceSlugs: slugs, limit: max },
+      { db },
+    ),
     db
       .select({
         id: spaceQuestDrafts.id,
@@ -66,9 +86,12 @@ export async function listMyDrafts(
       .from(spaceQuestDrafts)
       .innerJoin(spaces, eq(spaces.id, spaceQuestDrafts.spaceId))
       .where(
-        includeInvitedQuestDrafts
-          ? or(eq(spaceQuestDrafts.authorPersonId, personId), invited)
-          : eq(spaceQuestDrafts.authorPersonId, personId),
+        and(
+          includeInvitedQuestDrafts
+            ? or(eq(spaceQuestDrafts.authorPersonId, personId), invited)
+            : eq(spaceQuestDrafts.authorPersonId, personId),
+          slugs ? inArray(spaces.slug, slugs) : undefined,
+        ),
       )
       .orderBy(desc(spaceQuestDrafts.updatedAt), desc(spaceQuestDrafts.id))
       .limit(max),

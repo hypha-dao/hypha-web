@@ -33,6 +33,11 @@ export const coherences = pgTable(
     archived: boolean('archived').default(false),
     views: integer('views').default(0),
     messages: integer('messages').default(0),
+    /**
+     * When a person last commented in the signal's room. Written with
+     * `messages` by the discussion recount; null until a comment is recorded.
+     */
+    lastCommentAt: timestamp('last_comment_at', { withTimezone: true }),
     tags: jsonb('tags').$type<Array<string>>().notNull().default([]),
     dueAt: timestamp('due_at', { withTimezone: true }),
     progressStatus: text('progress_status'),

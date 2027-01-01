@@ -21,6 +21,11 @@ const {
 vi.mock('@hypha-platform/core/server', () => ({
   findPersonBySlug,
   getDb,
+  // The wallet route verifies the token, then looks the person up in the
+  // app's own database.
+  connectionFor: () => ({}),
+  verifyPrivyAuthToken: async () => ({ ok: true, userId: 'did:privy:alice' }),
+  verifyAuth: async () => false,
   resolvePersonFromAuthToken: resolvePerson,
   findAllSpacesByWeb3SpaceIds: findSpaces,
   findEnergyCommunityBySpaceId: findCommunity,

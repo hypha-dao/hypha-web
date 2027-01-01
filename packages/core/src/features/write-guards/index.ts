@@ -235,6 +235,15 @@ export const RSVP_WRITE_LIMITS: readonly RateWindow[] = [
   { limit: 60, windowMs: 3_600_000 },
 ];
 
+/**
+ * Links to confirm an address for the event emails (#3153): at most 3 an hour and 5 a day to one
+ * address, whoever asks. Its owner may not know the guest. The key is `rsvpEmailRateKey`.
+ */
+export const RSVP_EMAIL_LINK_LIMITS: readonly RateWindow[] = [
+  { limit: 3, windowMs: 3_600_000 },
+  { limit: 5, windowMs: 86_400_000 },
+];
+
 /** The key of one account's RSVP budget, shared by all events. */
 export const rsvpWriteRateKey = (sub: string) =>
   `rsvp.write:${createHash('sha256').update(sub).digest('hex')}`;

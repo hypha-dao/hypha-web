@@ -17,17 +17,21 @@ export function SignalMentionText({
   className?: string;
 }) {
   const lang = useLocale();
-  const segments = React.useMemo(() => splitSignalMentionText(text), [text]);
+  // Unescape TipTap `\~` / `\[` / … before splitting and plain-text stripping
+  // so DB strings like `@\~Bart` become `@Bart`, not `@\Bart`.
+  const cleaned = React.useMemo(() => stripDescription(text), [text]);
+  const segments = React.useMemo(
+    () => splitSignalMentionText(cleaned),
+    [cleaned],
+  );
   const plainPart = (part: string) =>
-    stripDescription(
-      stripMarkdown(part, {
-        orderedListMarkers: false,
-        unorderedListMarkers: false,
-      }),
-    );
+    stripMarkdown(part, {
+      orderedListMarkers: false,
+      unorderedListMarkers: false,
+    }).replace(/@~/g, '@');
 
   if (segments.every((segment) => segment.type === 'text')) {
-    return <span className={className}>{plainPart(text)}</span>;
+    return <span className={className}>{plainPart(cleaned)}</span>;
   }
 
   return (

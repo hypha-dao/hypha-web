@@ -28,6 +28,9 @@ const guest: RsvpExportRow = {
   firstName: 'Ada',
   lastName: null,
   email: 'ada@example.test',
+  emailSource: 'account',
+  emailConfirmedAt: null,
+  emailWaiting: false,
   profileUrl: null,
   member: 'no profile yet',
   attendance: 'live',
@@ -66,6 +69,8 @@ describe('rsvpExportCsv', () => {
       'First name': 'Ada',
       'Last name': '',
       Email: 'ada@example.test',
+      'Email source': 'account',
+      'Same email as another RSVP': 'no',
       'Hypha profile': '',
       'Hypha member': 'no profile yet',
       Attendance: 'live',
@@ -88,6 +93,61 @@ describe('rsvpExportCsv', () => {
       'UTM term': '',
       'UTM content': '',
     });
+  });
+
+  it.each([
+    [{ emailSource: 'confirmed' as const }, 'confirmed for this event'],
+    [
+      { email: null, emailSource: null, emailWaiting: true },
+      'waiting for confirmation',
+    ],
+    [{ email: null, emailSource: null }, 'none'],
+  ])('says where the email comes from: %j', (over, source) => {
+    expect(read(over)).toMatchObject({
+      Email: 'email' in over ? '' : 'ada@example.test',
+      'Email source': source,
+    });
+  });
+
+  it('marks RSVPs with the same email, and never those without one', () => {
+    const emails = [
+      'a@example.test',
+      'A@example.test',
+      'b@example.test',
+      null,
+      null,
+    ];
+    const [, ...rows] = parse(
+      rsvpExportCsv(
+        formIn('en'),
+        emails.map((email) => ({ ...guest, email })),
+      ),
+    );
+    expect(rows.map((cells) => cells[4])).toEqual([
+      'yes',
+      'yes',
+      'no',
+      'no',
+      'no',
+    ]);
+  });
+
+  it('counts the agreement to emails only from when the address was proven', () => {
+    const agreed = new Date('2027-01-10T09:30:00Z');
+    const later = new Date('2027-01-12T08:00:00Z');
+    const consent = (over: Partial<RsvpExportRow>) => {
+      const row = read({ contactConsentAt: agreed, ...over });
+      return [
+        row['Agrees to emails from Hypha about events and news'],
+        row['Agreed to emails on (UTC)'],
+      ];
+    };
+    expect(consent({})).toEqual(['yes', '2027-01-10 09:30']);
+    expect(consent({ emailConfirmedAt: later })).toEqual([
+      'yes',
+      '2027-01-12 08:00',
+    ]);
+    expect(consent({ email: null, emailWaiting: true })).toEqual(['no', '']);
   });
 
   it('has no column for a consent the event does not ask for', () => {

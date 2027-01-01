@@ -16,12 +16,13 @@ vi.mock('@hypha-platform/core/server', async () => ({
   ...(await import('@hypha-platform/core/rsvp')),
   sendDueRsvpEmail: mocks.sendDueRsvpEmail,
   getAppBaseUrl: () => 'https://app.example.test',
+  getAbsoluteAppUrl: (path: string) => `https://app.example.test${path}`,
 }));
 vi.mock('../../rsvp-http', () => ({ rsvpDb: () => 'db-sentinel' }));
 
 import { routing } from '@hypha-platform/i18n/routing';
-import { sendRsvpEmailLater } from '..';
-import { renderRsvpEmail } from '../render';
+import { sendRsvpEmailLater, sendRsvpEmailLink } from '..';
+import { renderRsvpEmail, renderRsvpEmailLink } from '../render';
 import { eventsSender, guestTimeZone } from '../settings';
 
 const JOIN_URL = 'https://meet.example.com/join?a=1&b=2';
@@ -191,6 +192,73 @@ describe('sendRsvpEmailLater', () => {
       includeUnsubscribed: true,
       idempotencyKey: 'rsvp:row:confirmation:link',
     });
+  });
+});
+
+describe('the link that confirms an address', () => {
+  const URL_ = 'https://app.example.test/en/verify/event-email?event=e&token=t';
+  it.each(routing.locales)('is complete in %s', async (lang) => {
+    const missing = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { subject, html } = await renderRsvpEmailLink(
+      { title: 'Episode <0>', lang, url: URL_ },
+      'https://app.example.test',
+    );
+    const page = new DOMParser().parseFromString(html, 'text/html');
+    const text = page.body.textContent!;
+    expect(page.documentElement.lang).toBe(lang);
+    expect(subject).toContain('Episode <0>');
+    expect(text).toContain('Episode <0>');
+    // The button, and the same link as text.
+    expect(page.querySelector(`a[href="${URL_}"]`)).toBeTruthy();
+    expect(text).toContain(URL_);
+    expect(subject + text).not.toMatch(/Rsvp\.|email\.link/);
+    expect(missing).not.toHaveBeenCalled();
+  });
+
+  it('is not left in English anywhere', async () => {
+    const all = await Promise.all(
+      routing.locales.map((lang) =>
+        renderRsvpEmailLink(
+          { title: 'Episode', lang, url: URL_ },
+          'https://app.example.test',
+        ),
+      ),
+    );
+    expect(new Set(all.map(({ subject }) => subject)).size).toBe(
+      routing.locales.length,
+    );
+  });
+
+  it('goes to that address in the guest’s language, without click tracking', async () => {
+    vi.resetAllMocks();
+    vi.stubEnv('EVENTS_EMAIL_FROM', '');
+    await sendRsvpEmailLink('episode', {
+      to: 'other@example.test',
+      token: 'a.b+c',
+      title: 'Episode',
+      lang: 'pt-br',
+    });
+    expect(mocks.sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'other@example.test',
+        trackClicks: false,
+        html: expect.stringContaining(
+          '/pt/verify/event-email?event=episode&amp;token=a.b%2Bc',
+        ),
+      }),
+    );
+  });
+
+  it('tells the caller when it was not sent', async () => {
+    mocks.sendEmail.mockRejectedValue(new Error('refused'));
+    await expect(
+      sendRsvpEmailLink('episode', {
+        to: 'other@example.test',
+        token: 't',
+        title: 'Episode',
+        lang: 'en',
+      }),
+    ).rejects.toThrow('refused');
   });
 });
 

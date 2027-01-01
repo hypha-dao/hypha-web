@@ -20,12 +20,10 @@ import { SignalMentionText } from './signal-mention-text';
 export function useSignalPlainDescription(description?: string | null): string {
   return React.useMemo(
     () =>
-      stripDescription(
-        stripMarkdown(description ?? '', {
-          orderedListMarkers: false,
-          unorderedListMarkers: false,
-        }),
-      ),
+      stripMarkdown(stripDescription(description ?? ''), {
+        orderedListMarkers: false,
+        unorderedListMarkers: false,
+      }).replace(/@~/g, '@'),
     [description],
   );
 }

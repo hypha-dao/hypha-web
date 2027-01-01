@@ -27,7 +27,10 @@ export type HumanChatUnreadState = {
 /**
  * Derives Discord-style unread boundary + banner counts from Matrix room model.
  */
-function effectiveReadCursorEventId(room: Room, userId: string): string | null {
+export function effectiveReadCursorEventId(
+  room: Room,
+  userId: string,
+): string | null {
   const receiptId = room.getEventReadUpTo(userId, false);
   const fullyReadEv = room.getAccountData?.('m.fully_read');
   const fullyReadId =

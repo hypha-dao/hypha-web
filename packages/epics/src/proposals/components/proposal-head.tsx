@@ -29,6 +29,8 @@ export type ProposalHeadProps = {
   status?: string;
   isLoading?: boolean;
   label?: string;
+  /** Space of the proposal. Defaults to the `[id]` route segment. */
+  spaceSlug?: string;
   createDate?: string | Date;
   proposalStatus?: string | null;
 };
@@ -40,6 +42,7 @@ export const ProposalHead = ({
   label,
   createDate,
   proposalStatus,
+  spaceSlug: spaceSlugProp,
 }: ProposalHeadProps) => {
   const tCommon = useTranslations('Common');
   const tAgreementFlow = useTranslations('AgreementFlow');
@@ -84,7 +87,8 @@ export const ProposalHead = ({
 
   const { text: statusText, colorVariant: statusColor } = getStatusBadgeProps();
 
-  const { id: spaceSlug } = useParams();
+  const { id: routeSpaceSlug } = useParams();
+  const spaceSlug = spaceSlugProp || (routeSpaceSlug as string | undefined);
   const { space: currentSpace } = useSpaceBySlug(spaceSlug as string);
   const { isDelegate } = useIsDelegate({
     spaceId: currentSpace?.web3SpaceId as number,

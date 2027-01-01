@@ -229,6 +229,7 @@ import {
 } from './human-chat-panel/matrix-chat-receipts';
 import { isPeopleGroupChatRoom } from './human-chat-panel/people-group-room';
 import { messagesChannelGlyph } from './human-chat-panel/messages-channel-glyph';
+import { chatHeaderSpaceName } from './human-chat-panel/chat-header-space-name';
 import { peerLastSeenFormatParts } from './human-chat-panel/format-peer-last-seen';
 import {
   peerLastSeenLine,
@@ -1338,6 +1339,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     coherenceItemHref,
     coherenceRoomKind,
     coherenceOpenNonce,
+    coherenceScrollTarget,
+    consumeCoherenceScrollTarget,
     open,
     closeCoherenceChat,
     openCoherenceChat,
@@ -4115,6 +4118,7 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     me?.surname,
     dmPeerPerson,
     roomPeopleBySub,
+    timelinePeopleBySub,
     t,
   ]);
 
@@ -5419,6 +5423,17 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     },
     [hasMoreOlderMessages, roomId, syncRoomMessages, t],
   );
+
+  // An open that names a message (a mention on Home) jumps to it once the
+  // room it named is the one on screen. Paging back for an older message and
+  // the "message not found" notice are the same as for a mention picked here.
+  useEffect(() => {
+    if (mode !== 'coherence' || !coherenceScrollTarget) return;
+    if (roomId?.trim() !== coherenceScrollTarget.roomId) return;
+    setActiveTab('chat');
+    setScrollToEventId(coherenceScrollTarget.eventId);
+    consumeCoherenceScrollTarget();
+  }, [coherenceScrollTarget, consumeCoherenceScrollTarget, mode, roomId]);
 
   const mergedMessages = useMemo(() => {
     // Never show another room's rows under the open title (HE → HUMAI).
@@ -7242,6 +7257,41 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
     !isDirectConversation &&
     coherenceChannel === null &&
     !!coherenceItemHref;
+  // A thread that belongs to a space shows that space before its title: the
+  // mark, and under the title the name, so a thread opened away from the
+  // space (Home, Messages) still says where it is from.
+  const headerThreadSpaceMark =
+    mode === 'coherence' &&
+    !isDirectConversation &&
+    !isNetworkSpaceChat &&
+    (isOpenItemThread ||
+      coherenceChannel === 'space' ||
+      coherenceChannel === 'space-public' ||
+      coherenceChannel === 'ecosystem' ||
+      coherenceChannel === 'signal' ||
+      coherenceChannel === 'quest' ||
+      coherenceChannel === 'proposal' ||
+      coherenceChannel === 'pipeline' ||
+      coherenceChannel === 'context');
+  const headerThreadSpace =
+    coherenceChannel === 'ecosystem' ? rootSpace ?? space : space;
+  // On another space's page the panel loads that page's space. Its name would
+  // be the wrong one for a thread from elsewhere, so it is left out there.
+  const headerSpaceIsThreadSpace =
+    !coherenceSpaceSlug?.trim() ||
+    coherenceSpaceSlug.trim().toLowerCase() ===
+      space?.slug?.trim().toLowerCase();
+  const headerTitle =
+    isNetworkSpaceChat || coherenceChannel === 'network'
+      ? t('networkRoomTitle')
+      : mode === 'coherence'
+      ? groupTitle ?? coherenceTitle ?? undefined
+      : '';
+  const headerSpaceName = chatHeaderSpaceName({
+    showsSpaceMark: headerThreadSpaceMark && headerSpaceIsThreadSpace,
+    title: headerTitle,
+    spaceTitle: headerThreadSpace?.title,
+  });
   const headerItemSpaceSlug = coherenceSpaceSlug?.trim() || spaceSlug?.trim();
   const headerItemHref =
     coherenceItemHref ??
@@ -7266,14 +7316,8 @@ function HumanChatRightPanel({ useMembers }: HumanRightPanelBodyProps) {
                 }
               : undefined
           }
-          title={
-            isNetworkSpaceChat || coherenceChannel === 'network'
-              ? t('networkRoomTitle')
-              : mode === 'coherence'
-              ? groupTitle ?? coherenceTitle ?? undefined
-              : ''
-          }
-          description={dmPeerPresenceDescription}
+          title={headerTitle}
+          description={dmPeerPresenceDescription ?? headerSpaceName}
           channelIcon={
             isNetworkSpaceChat
               ? messagesChannelGlyph('network') ?? undefined

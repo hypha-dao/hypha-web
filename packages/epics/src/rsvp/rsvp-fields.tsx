@@ -45,15 +45,17 @@ export function TextField({
   autoComplete?: string;
   maxLength?: number;
   required?: boolean;
+  type?: 'text' | 'email';
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
     <div className="rsvp-field">
       <label htmlFor={id}>{label}</label>
       <input
+        type="text"
         {...input}
         id={id}
-        type="text"
         value={value}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}

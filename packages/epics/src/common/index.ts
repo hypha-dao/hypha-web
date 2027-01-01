@@ -39,6 +39,7 @@ export {
   writeRecentSpaceSlugs,
 } from './recent-space-history';
 export { RecentSpaceHistoryTracker } from './recent-space-history-tracker';
+export { useRecentSpaceOwner } from './use-recent-space-owner';
 export * from './get-root-space';
 
 export * from './get-path-function';
@@ -287,6 +288,7 @@ export {
 export { HumanRightPanel } from './human-right-panel';
 export {
   isConnectionsPath,
+  isMemberHomeFeedPath,
   isMemberHomePath,
   isMyWalletPath,
   isNetworkAiPath,

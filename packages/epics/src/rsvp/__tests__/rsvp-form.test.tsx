@@ -75,6 +75,7 @@ const saved = (
   ...over,
   registration: {
     email: 'guest@example.com',
+    emailStatus: 'account',
     firstName: 'Ada',
     lastName: 'Byron',
     attendance: 'live',
@@ -131,6 +132,10 @@ const typeNames = () => {
   type('First name', 'Ada');
   type('Last name', 'Byron');
 };
+const emailField = () =>
+  screen.getByLabelText('Email for the event emails') as HTMLInputElement;
+const ownEmail = () =>
+  screen.getByLabelText('Use my Hypha account email') as HTMLInputElement;
 const press = async (name: string | RegExp) => {
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name }));
@@ -155,12 +160,14 @@ beforeEach(() => {
     me: vi.fn().mockResolvedValue(ok(NOBODY)),
     save: vi.fn().mockResolvedValue(ok(saved())),
     joinLive: vi.fn(),
+    setEmail: vi.fn(),
     createProfile: vi.fn().mockResolvedValue(ok({ created: true })),
     exportAll: vi.fn(),
   };
   auth = {
     ready: true,
     accountId: null,
+    email: 'guest@example.com',
     openSignIn: vi.fn(),
     isSignInOpen: false,
     signOut: vi.fn().mockResolvedValue(undefined),
@@ -175,7 +182,7 @@ afterEach(() => {
 });
 
 describe('a guest', () => {
-  it('sees unticked consents and no email or invite question', async () => {
+  it('sees unticked consents, and that the sign-in’s email will be used', async () => {
     await show();
     const consents = screen.getAllByRole('checkbox', {
       name: /share my first name|may email me/i,
@@ -183,7 +190,10 @@ describe('a guest', () => {
     expect(consents).toHaveLength(2);
     for (const box of consents)
       expect((box as HTMLInputElement).checked).toBe(false);
-    expect(screen.queryByRole('textbox', { name: /email/i })).toBeNull();
+    const email = emailField();
+    expect([email.disabled, email.value]).toEqual([true, '']);
+    expect(ownEmail().checked).toBe(true);
+    expect(screen.getByText(/the email you sign in with/)).toBeTruthy();
     expect(api.me).not.toHaveBeenCalled();
   });
 
@@ -239,6 +249,18 @@ describe('a guest', () => {
     expect(auth.openSignIn).not.toHaveBeenCalled();
   });
 
+  it('whose session has ended sees the empty form, without a failed check', async () => {
+    auth = { ...auth, accountId: 'did:privy:1' };
+    api.me.mockResolvedValue(no('unauthorized'));
+    const page = await show();
+    expect(screen.getByText(/could not check if you are/)).toBeTruthy();
+    auth = { ...auth, accountId: null };
+    page.rerender(form());
+    await act(async () => {});
+    expect(screen.queryByText(/could not check if you are/)).toBeNull();
+    expect(screen.getByLabelText('First name')).toBeTruthy();
+  });
+
   it('must give a last name before signing in', async () => {
     await show();
     type('First name', 'Ada');
@@ -277,6 +299,7 @@ describe('a guest', () => {
       answers: { topics: ['music'], why: 'Curious' },
       contactConsent: false,
       participantsConsent: false,
+      emailChoice: 'account',
       lang: 'en',
       ref: 'friend',
       utm: { source: 'mail' },
@@ -475,7 +498,7 @@ describe('a change of account', () => {
   it('keeps the answers but not the consents for another account', async () => {
     auth = { ...auth, accountId: 'did:privy:1' };
     api.me.mockResolvedValue(ok(saved({ hasProfile: false })));
-    api.createProfile.mockResolvedValue(no('email_taken'));
+    api.createProfile.mockResolvedValue(no('unauthorized'));
     const page = await show();
     await press('Sign in again');
     await as(page, null);
@@ -508,7 +531,7 @@ describe('a change of account', () => {
           ),
         ),
       );
-      api.createProfile.mockResolvedValue(no('email_taken'));
+      api.createProfile.mockResolvedValue(no('unauthorized'));
       const page = await show();
       await press('Sign in again');
       await as(page, null);
@@ -564,7 +587,7 @@ describe('a change of account', () => {
   it('shows another account its own RSVP', async () => {
     auth = { ...auth, accountId: 'did:privy:1' };
     api.me.mockResolvedValue(ok(saved({ hasProfile: false })));
-    api.createProfile.mockResolvedValue(no('email_taken'));
+    api.createProfile.mockResolvedValue(no('unauthorized'));
     const page = await show();
     await press('Sign in again');
     await as(page, null);
@@ -1091,7 +1114,6 @@ describe('a save that fails', () => {
     ['anything_new', /went wrong on our side/],
     ['account_lookup_failed', /could not read your account/],
     ['unauthorized', /session has ended/],
-    ['email_required', /no email address/],
     ['event_not_found', /no longer available/],
   ])('explains %s and keeps the answers', async (error, text) => {
     api.save.mockResolvedValue(no(error));
@@ -1103,16 +1125,6 @@ describe('a save that fails', () => {
       true,
     );
     expect(readDraft('demo').values?.answers).toEqual({ topics: ['food'] });
-  });
-
-  it('offers another way to sign in when the account has no email', async () => {
-    api.save.mockResolvedValue(no('email_required'));
-    await show();
-    await press('Count me in');
-    expect(
-      screen.getByRole('button', { name: 'Sign in another way' }),
-    ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Sign in again' })).toBeNull();
   });
 
   it('takes no changes while it saves', async () => {
@@ -1164,10 +1176,9 @@ describe('the profile step', () => {
   });
 
   it.each([
-    ['email_taken', /already a Hypha account/, 'Sign in again'],
     ['wallet_mismatch', /another wallet/, null],
     ['wallet_taken', /another Hypha account/, null],
-    ['email_required', /no email address/, 'Sign in another way'],
+    ['unauthorized', /session has ended/, 'Sign in again'],
   ])('keeps the RSVP after %s', async (error, text, way) => {
     api.createProfile.mockResolvedValue(no(error));
     await show();
@@ -1180,6 +1191,32 @@ describe('the profile step', () => {
       expect(
         screen.getByRole('link', { name: 'Contact support' }),
       ).toBeTruthy();
+  });
+
+  it.each([
+    ['account', /event emails will come to this address/],
+    ['confirmed', /^Your place is saved\. Your account’s email already has/],
+    ['waiting', /^Your place is saved\. Your account’s email already has/],
+  ] as const)(
+    'only explains an email that has a profile already (%s)',
+    async (emailStatus, text) => {
+      api.me.mockResolvedValue(
+        ok(saved({ hasProfile: false }, { emailStatus })),
+      );
+      api.createProfile.mockResolvedValue(no('email_taken'));
+      await show();
+      const note = screen.getByText(text);
+      expect(note.closest('.rsvp-panel')!.querySelector('button')).toBeNull();
+      expect(screen.queryByText(/not finished/)).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+
+  it('points a sign-in without an email to Hypha, without an alarm', async () => {
+    api.createProfile.mockResolvedValue(no('email_required'));
+    await show();
+    expect(screen.getByText(/also like a Hypha profile/)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('asks again while the wallet is not ready, then stops', async () => {
@@ -1328,5 +1365,283 @@ describe('languages', () => {
         screen.getByRole('link', { name: 'português' }).getAttribute('href'),
       ).toBe('?lang=pt&ref=friend&utm_source=mail'),
     );
+  });
+});
+
+describe('where the event emails go', () => {
+  const OTHER = 'other@example.com';
+  const waiting = (over: Partial<MyRsvp> = {}) =>
+    saved(over, { email: null, emailStatus: 'waiting' });
+  const none = (over: Partial<MyRsvp> = {}) =>
+    saved(over, { email: null, emailStatus: 'none' });
+  const signedIn = (email?: string) => {
+    auth = { ...auth, accountId: 'did:privy:1', email };
+  };
+
+  it('shows the account’s address, and lets a member type another one', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(ok(MEMBER));
+    api.save.mockResolvedValue(ok(none()));
+    api.setEmail.mockResolvedValue(ok(waiting()));
+    await show();
+    expect(emailField().value).toBe('guest@example.com');
+    fireEvent.click(ownEmail());
+    expect(emailField().disabled).toBe(false);
+    await press('Count me in');
+    expect(emailField().getAttribute('aria-invalid')).toBe('true');
+    expect(api.save).not.toHaveBeenCalled();
+
+    type('Email for the event emails', ` ${OTHER} `);
+    await press('Count me in');
+    // The address goes only to the request that sends the link.
+    expect(api.save.mock.calls[0]![0]).toMatchObject({ emailChoice: 'other' });
+    expect(JSON.stringify(api.save.mock.calls)).not.toContain(OTHER);
+    expect(api.setEmail).toHaveBeenCalledWith({ email: OTHER });
+    expect(screen.getByText('Confirm your email')).toBeTruthy();
+    expect(screen.getByText(new RegExp(`a link to ${OTHER}`))).toBeTruthy();
+    // The place is theirs meanwhile.
+    expect(screen.getByRole('link', { name: 'Join the event' })).toBeTruthy();
+  });
+
+  it('is kept through sign-in', async () => {
+    api.save.mockResolvedValue(ok(none()));
+    api.setEmail.mockResolvedValue(ok(waiting()));
+    const page = await show();
+    typeNames();
+    fireEvent.click(ownEmail());
+    type('Email for the event emails', OTHER);
+    await press('Count me in');
+    page.unmount();
+    signedIn('guest@example.com');
+    await show();
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(api.setEmail).toHaveBeenCalledWith({ email: OTHER });
+  });
+
+  it('asks a wallet sign-in for one, and promises no account', async () => {
+    signedIn(undefined);
+    await show();
+    expect(screen.queryByLabelText('Use my Hypha account email')).toBeNull();
+    expect(screen.getByText(/Your account has no email/)).toBeTruthy();
+    expect(screen.getByText(/You are signed in\./)).toBeTruthy();
+    typeNames();
+    await press('Count me in');
+    expect(api.save).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(emailField());
+  });
+
+  it('asks on the saved RSVP when a wallet signed in from the form', async () => {
+    api.save.mockResolvedValue(ok(none({ hasProfile: false })));
+    api.createProfile.mockResolvedValue(no('email_required'));
+    api.setEmail.mockResolvedValue(ok(waiting()));
+    const page = await show();
+    typeNames();
+    await press('Count me in');
+    auth = { ...auth, email: undefined };
+    await page.signIn();
+    expect(screen.getByText('You’re in, Ada!')).toBeTruthy();
+    expect(screen.getByText(/get no event emails/)).toBeTruthy();
+    type('Email for the event emails', 'nope');
+    await press('Send the link');
+    expect(api.setEmail).not.toHaveBeenCalled();
+    type('Email for the event emails', OTHER);
+    await press('Send the link');
+    expect(api.setEmail).toHaveBeenCalledWith({ email: OTHER });
+  });
+
+  it('keeps the RSVP on screen when the link was not sent', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(ok(MEMBER));
+    api.save.mockResolvedValue(ok(none()));
+    api.setEmail.mockResolvedValue(no('email_link_not_sent'));
+    await show();
+    fireEvent.click(ownEmail());
+    type('Email for the event emails', OTHER);
+    await act(async () => {
+      api.me.mockResolvedValueOnce(ok(MEMBER)).mockResolvedValue(ok(none()));
+      fireEvent.click(screen.getByRole('button', { name: 'Count me in' }));
+    });
+    expect(screen.getByText('You’re in, Ada!')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /could not send the link/,
+    );
+  });
+
+  it('is a quiet line with a way to change it', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(
+      ok(saved({}, { email: OTHER, emailStatus: 'confirmed' })),
+    );
+    api.setEmail.mockResolvedValue(ok(saved()));
+    await show();
+    expect(
+      screen.getByText(/Event emails go to other@example\.com/),
+    ).toBeTruthy();
+    await press('Change');
+    await press('Use my account email (guest@example.com)');
+    expect(api.setEmail).toHaveBeenCalledWith({ use: 'account' });
+    expect(
+      screen.getByText(/Event emails go to guest@example\.com/),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ['live', false],
+    ['recording', true],
+  ] as const)(
+    'tells who needs it for the recording (%s)',
+    async (attendance, told) => {
+      signedIn('guest@example.com');
+      api.me.mockResolvedValue(
+        ok(saved({}, { email: null, emailStatus: 'expired', attendance })),
+      );
+      await show();
+      expect(screen.getByText(/link we sent has expired/)).toBeTruthy();
+      expect(
+        Boolean(screen.queryByText(/need an email to get the recording/)),
+      ).toBe(told);
+    },
+  );
+
+  it('shows the confirmed address when the guest comes back to the page', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(ok(waiting()));
+    await show();
+    expect(screen.queryByRole('button', { name: 'Send it again' })).toBeNull();
+    api.me.mockResolvedValue(
+      ok(saved({}, { email: OTHER, emailStatus: 'confirmed' })),
+    );
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(
+      screen.getByText(/Event emails go to other@example\.com/),
+    ).toBeTruthy();
+  });
+
+  it('ignores an answer from before a change of address', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(ok(waiting()));
+    await show();
+    let late = (_value: unknown) => {};
+    api.me.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    api.setEmail.mockResolvedValue(ok(saved()));
+    await press(/^Use my account email/);
+    await act(async () => late(ok(waiting())));
+    expect(screen.getByText(/Event emails go to/)).toBeTruthy();
+  });
+
+  it('ignores the older of two looks at once', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(ok(waiting()));
+    await show();
+    let late = (_value: unknown) => {};
+    api.me
+      .mockReturnValueOnce(new Promise((resolve) => (late = resolve)))
+      .mockResolvedValue(
+        ok(saved({}, { email: OTHER, emailStatus: 'confirmed' })),
+      );
+    for (let n = 0; n < 2; n += 1)
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    await act(async () => late(ok(waiting())));
+    expect(
+      screen.getByText(/Event emails go to other@example\.com/),
+    ).toBeTruthy();
+  });
+
+  it('looks again after a save that the guest came back during', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(ok(waiting()));
+    await show();
+    let answer = (_value: unknown) => {};
+    api.setEmail.mockReturnValue(new Promise((done) => (answer = done)));
+    await press(/^Use my account email/);
+    const before = api.me.mock.calls.length;
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(api.me).toHaveBeenCalledTimes(before);
+    api.me.mockResolvedValue(
+      ok(saved({}, { email: OTHER, emailStatus: 'confirmed' })),
+    );
+    // Read before the link was used.
+    await act(async () => answer(ok(waiting())));
+    expect(api.me).toHaveBeenCalledTimes(before + 1);
+    expect(
+      screen.getByText(/Event emails go to other@example\.com/),
+    ).toBeTruthy();
+  });
+
+  it('drops the problem with a link once the address is confirmed', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(ok(waiting()));
+    await show();
+    api.setEmail.mockResolvedValue(no('email_link_too_soon'));
+    await press(/^Use my account email/);
+    expect(screen.getByRole('alert').textContent).toMatch(/wait a minute/);
+    api.me.mockResolvedValue(
+      ok(saved({}, { email: OTHER, emailStatus: 'confirmed' })),
+    );
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(
+      screen.getByText(/Event emails go to other@example\.com/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('is not touched by an edit of the answers', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(
+      ok(saved({}, { email: OTHER, emailStatus: 'confirmed' })),
+    );
+    await show();
+    await press('Change my answers');
+    expect(screen.queryByLabelText('Use my Hypha account email')).toBeNull();
+    await press('Save changes');
+    expect(api.save.mock.calls[0]![0]).not.toHaveProperty('emailChoice');
+    expect(api.setEmail).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the account’s when the box is ticked again on purpose', async () => {
+    api.save.mockResolvedValue(ok(saved()));
+    const page = await show();
+    typeNames();
+    fireEvent.click(ownEmail());
+    type('Email for the event emails', OTHER);
+    page.unmount();
+    // Signed in meanwhile, with an RSVP that has another address.
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(
+      ok(saved({}, { email: 'b@example.com', emailStatus: 'confirmed' })),
+    );
+    await show();
+    fireEvent.click(ownEmail());
+    expect(ownEmail().checked).toBe(true);
+    await press('Save changes');
+    expect(api.save.mock.calls[0]![0]).toMatchObject({
+      emailChoice: 'account',
+    });
+    expect(api.setEmail).not.toHaveBeenCalled();
+  });
+
+  it('never requires a field that is off', async () => {
+    signedIn(undefined);
+    api.me.mockResolvedValueOnce(no('network')).mockResolvedValue(ok(NOBODY));
+    api.save.mockResolvedValue(ok(none()));
+    await show();
+    expect(emailField().disabled).toBe(true);
+    typeNames();
+    await press('Count me in');
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(
+      screen.getByText('Where should we send the event emails?'),
+    ).toBeTruthy();
   });
 });
