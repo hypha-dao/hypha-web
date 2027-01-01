@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   getTokenPrice,
   findPersonBySlug,
+  connectionFor,
   getDb,
   getTokenBalancesByAddress,
   findAllTokens,
@@ -139,9 +140,18 @@ export async function GET(
   if (otherPerson) return otherPerson;
 
   try {
+    // Read where profiles are written and where `/me` and Home read the
+    // person this slug came from: the app's own database. On a preview the
+    // authenticated connection is another database, which a person who signed
+    // up on that preview is not in, so their own wallet answered "Person not
+    // found".
     const person = await findPersonBySlug(
       { slug: personSlug },
-      { db: getDb({ authToken }) },
+      {
+        db: connectionFor({
+          actor: { kind: 'service', name: 'person-wallet' },
+        }),
+      },
     );
     if (!person) {
       return NextResponse.json({ error: 'Person not found' }, { status: 404 });
