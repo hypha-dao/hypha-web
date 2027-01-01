@@ -1,8 +1,9 @@
 import { PrivyClient } from '@privy-io/node';
 import {
+  connectionFor,
   decryptMatrixToken,
   determineEnvironment,
-  getAdminUserNameAction,
+  findAdminUserName,
   getLinkByPrivyUserId,
   MatrixSharedSecret,
 } from '@hypha-platform/core/server';
@@ -114,13 +115,12 @@ export async function resolveMatrixAccessToken(
 
 export async function resolveAdminMatrixAccessToken(
   environment: ReturnType<typeof determineEnvironment>,
-  authToken: string,
 ): Promise<{ accessToken: string; userId: string } | null> {
   if (!environment) return null;
   const adminUsername =
-    (await getAdminUserNameAction(
+    (await findAdminUserName(
       { baseName: ADMIN_BASE_NAME, environment },
-      { authToken },
+      { db: connectionFor({ actor: { kind: 'service', name: 'matrix' } }) },
     )) ?? null;
   if (!adminUsername) return null;
   return resolveMatrixAccessToken(environment, adminUsername);

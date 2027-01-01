@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('server-only', () => ({}));
+
 import { coherences, spaces } from '@hypha-platform/storage-postgres';
 
 import {

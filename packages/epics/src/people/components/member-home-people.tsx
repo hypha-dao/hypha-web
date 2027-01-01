@@ -11,6 +11,7 @@ import { useHumanChatPanel } from '../../common/human-chat-panel-context';
 import { rememberPersonDirectRoom } from './member-connections';
 import {
   noticeKeyForOpenPersonRoomError,
+  OpenPersonRoomFailure,
   openOrEnsurePersonRoom,
 } from './open-person-room';
 
@@ -72,16 +73,19 @@ export function MemberHomePeople({
     for (const person of people) ids.add(person.id);
     return [...ids];
   }, [extraPersonIds, people]);
-  const { personIdToMatrixUserId, isLoading: matrixIdsLoading } =
-    useMatrixUserIdsByPersonIds({
-      personIds,
-    });
+  const {
+    personIdToMatrixUserId,
+    isLoading: matrixIdsLoading,
+    error: matrixIdsError,
+  } = useMatrixUserIdsByPersonIds({ personIds });
   const matrixRef = useRef(matrix);
   matrixRef.current = matrix;
   const matrixIdsRef = useRef(personIdToMatrixUserId);
   matrixIdsRef.current = personIdToMatrixUserId;
   const matrixIdsLoadingRef = useRef(matrixIdsLoading);
   matrixIdsLoadingRef.current = matrixIdsLoading;
+  const matrixIdsErrorRef = useRef(matrixIdsError);
+  matrixIdsErrorRef.current = matrixIdsError;
   const knownMatrixIdsRef = useRef<Record<number, string>>({});
   if (Object.keys(personIdToMatrixUserId).length > 0) {
     knownMatrixIdsRef.current = {
@@ -114,14 +118,17 @@ export function MemberHomePeople({
       const mxid =
         matrixIdsRef.current[personId] ?? knownMatrixIdsRef.current[personId];
       if (mxid) return mxid;
-      if (!matrixIdsLoadingRef.current && attempt > 2) return null;
+      if (!matrixIdsLoadingRef.current && attempt > 2) break;
       await new Promise((resolve) => window.setTimeout(resolve, 100));
     }
-    return (
-      matrixIdsRef.current[personId] ??
-      knownMatrixIdsRef.current[personId] ??
-      null
-    );
+    const mxid =
+      matrixIdsRef.current[personId] ?? knownMatrixIdsRef.current[personId];
+    if (mxid) return mxid;
+    // A failed lookup does not say whether this person has chat.
+    if (matrixIdsErrorRef.current) {
+      throw new OpenPersonRoomFailure('open-failed');
+    }
+    return null;
   }
 
   async function resolvePersonRoom(

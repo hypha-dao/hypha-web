@@ -341,10 +341,7 @@ export async function POST(request: NextRequest) {
       { status: 403 },
     );
   }
-  const adminCredentials = await resolveAdminMatrixAccessToken(
-    environment,
-    authToken,
-  );
+  const adminCredentials = await resolveAdminMatrixAccessToken(environment);
   if (!adminCredentials) {
     return NextResponse.json(
       { error: 'No valid Matrix admin access token found' },

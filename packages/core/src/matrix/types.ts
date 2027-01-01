@@ -32,16 +32,6 @@ export interface UpdateEncryptedAccessTokenInput {
   environment: Environment;
 }
 
-export interface GetMatrixUserLinkActionInput {
-  environment: Environment;
-  privyUserId: string;
-}
-
-export interface GetAdminUserNameActionInput {
-  baseName: string;
-  environment: Environment;
-}
-
 /** Aggregated Matrix reaction (m.annotation) on an m.room.message. */
 export interface MessageReaction {
   key: string;
