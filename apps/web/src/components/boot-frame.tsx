@@ -219,7 +219,11 @@ export function BootFrame({
     >
       {leavesOnPaint ? <style>{LEAVE_ON_PAINT_CSS}</style> : null}
       {isSpace ? (
-        <BootSpaceMark slug={surface.slug} onBrand={onSpaceBrand} />
+        <BootSpaceMark
+          slug={surface.slug}
+          onBrand={onSpaceBrand}
+          lookUp={!leavesOnPaint}
+        />
       ) : (
         <BootRootMark />
       )}

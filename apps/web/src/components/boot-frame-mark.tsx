@@ -55,9 +55,16 @@ function SpaceMarkLoader() {
 export function BootSpaceMark({
   slug,
   onBrand,
+  lookUp = true,
 }: {
   slug: string;
   onBrand?: (brand: BootSpaceBrand | null) => void;
+  /**
+   * Ask the server for the mark when this browser has not seen the space.
+   * Off when the frame leaves with the page HTML: the request would only
+   * start as the frame goes, and the space layout saves the mark anyway.
+   */
+  lookUp?: boolean;
 }) {
   const [brand, setBrand] = useState<BootSpaceBrand | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
@@ -76,6 +83,7 @@ export function BootSpaceMark({
       onBrand?.(cached);
       return;
     }
+    if (!lookUp) return;
 
     let cancelled = false;
     const controller = new AbortController();
@@ -108,7 +116,7 @@ export function BootSpaceMark({
       cancelled = true;
       controller.abort();
     };
-  }, [onBrand, slug]);
+  }, [lookUp, onBrand, slug]);
 
   useEffect(() => {
     setLogoFailed(false);
