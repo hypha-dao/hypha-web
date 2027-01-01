@@ -8,12 +8,10 @@ import {
   MEMBER_HOME_SIGNAL_TIME_FILTERS,
   filterMemberHomeBySpace,
   matchesMemberHomeQuery,
+  memberHomeAdventures,
   memberHomeAdventuresCutShort,
   memberHomeSpaceFilterOptions,
   memberHomeSpaceFilterOptionsFromCounts,
-  orderMemberHomeQuests,
-  sortMemberHomeMilestones,
-  sortMemberHomeTasks,
   splitMemberHomeCalls,
   type MemberHomeAdventureKind,
   type MemberHomeFeed,
@@ -534,18 +532,18 @@ function AdventuresBody({
     refresh();
     whole.retry();
   };
-  const listed = {
-    quests: orderMemberHomeQuests(from('quests').quests),
-    milestones: sortMemberHomeMilestones(from('milestones').milestones),
-    tasks: sortMemberHomeTasks(from('tasks').tasks),
-  };
+  // What My adventures on Home lists, by the same rule, so the two always
+  // count alike: active quests only, not proposed, paused or completed ones.
+  const listed = memberHomeAdventures({
+    quests: from('quests').quests,
+    milestones: from('milestones').milestones,
+    tasks: from('tasks').tasks,
+  });
   const shown = {
     quests: filter.apply(listed.quests),
     milestones: filter.apply(listed.milestones),
     tasks: filter.apply(listed.tasks),
   };
-  const total =
-    listed.quests.length + listed.milestones.length + listed.tasks.length;
   const tabs: Array<{ key: AdventureFilter; label: string; count: number }> = [
     {
       key: 'all',
@@ -584,7 +582,7 @@ function AdventuresBody({
     <div className="flex min-w-0 flex-col gap-8">
       <HomeSeeAllHeader
         lang={lang}
-        title={t('adventuresPageTitle', { count: total })}
+        title={t('adventuresPageTitle', { count: listed.total })}
         subtitle={t('adventuresPageSubtitle')}
         toolbar={
           <div className="flex min-w-0 flex-col gap-3">
@@ -657,9 +655,10 @@ function AdventuresBody({
 }
 
 /**
- * 04d: My adventures in full. Quests the viewer is part of (any status but
- * archived, leads first), open milestones they are responsible for and open
- * tasks assigned to them, with search, the space picker and a type filter.
+ * 04d: My adventures in full, by the rule of the Home widget: active quests
+ * the viewer is part of (leads first), open milestones they are responsible
+ * for and open tasks assigned to them, with search, the space picker and a
+ * type filter.
  */
 export function HomeAdventuresAll({ lang }: { lang: Locale }) {
   return (

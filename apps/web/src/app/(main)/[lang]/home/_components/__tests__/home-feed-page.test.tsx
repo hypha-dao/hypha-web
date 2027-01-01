@@ -198,8 +198,13 @@ vi.mock(
   '../use-home-feed',
   async () => (await import('./home-test-utils')).homeUseRecommendationsStubs,
 );
+vi.mock(
+  '../use-home-adventures',
+  async () => (await import('./home-test-utils')).homeUseAdventuresStubs,
+);
 
 import { HomeFeedPage } from '../home-feed-page';
+import { HomeAdventuresAll } from '../home-see-all';
 
 function sectionIds() {
   return screen
@@ -893,6 +898,83 @@ describe('HomeFeedPage', () => {
   });
 
   describe('My adventures', () => {
+    it('counts the same on Home and on SEE ALL: active quests only, no proposed, paused or completed one', () => {
+      gate.feed = homeFeed({
+        quests: [
+          homeQuest({ id: 411, name: 'Active led quest', role: 'lead' }),
+          homeQuest({ id: 412, name: 'Active member quest', role: 'member' }),
+          homeQuest({
+            id: 413,
+            name: 'Proposed quest',
+            status: 'proposed',
+            role: 'lead',
+          }),
+          homeQuest({
+            id: 414,
+            name: 'Completed quest',
+            status: 'completed',
+            role: 'lead',
+          }),
+          homeQuest({ id: 415, name: 'Paused quest', status: 'paused' }),
+        ],
+        milestones: [
+          homeMilestone(),
+          homeMilestone({ id: 512, name: 'Second milestone' }),
+        ],
+        tasks: [homeTask()],
+      });
+      const left = ['Proposed quest', 'Completed quest', 'Paused quest'];
+      const questTitles = (root: HTMLElement) =>
+        within(root)
+          .getAllByTestId('home-quest-row')
+          .map((row) => within(row).getByTestId('home-row-title').textContent);
+
+      // Home: the widget's count, and its Quest, Milestone and Task tabs.
+      const home = render(<HomeFeedPage lang="en" />);
+      const adventures = widget('my-adventures');
+      const onHome = {
+        all: within(adventures).getByRole('heading', { level: 2 }).textContent,
+        tabs: ['all', 'quest', 'milestone', 'task'].map(
+          (key) =>
+            within(adventures)
+              .getByTestId(`home-adventures-filter-${key}`)
+              .textContent?.match(/\((\d+)\)/)?.[1],
+        ),
+        quests: questTitles(adventures),
+      };
+      expect(onHome.all).toBe('myAdventuresTitle:{"count":5}');
+      expect(onHome.tabs).toEqual(['5', '2', '2', '1']);
+      expect(onHome.quests).toEqual([
+        'Active led quest',
+        'Active member quest',
+      ]);
+      for (const name of left) {
+        expect(within(adventures).queryByText(name)).toBeNull();
+      }
+      home.unmount();
+
+      // SEE ALL, from the same feed: the same numbers and the same quests.
+      const all = render(<HomeAdventuresAll lang="en" />);
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+        'adventuresPageTitle:{"count":5}',
+      );
+      expect(
+        ['all', 'quests', 'milestones', 'tasks'].map(
+          (key) =>
+            screen
+              .getByTestId(`home-adventures-kind-${key}`)
+              .textContent?.match(/\((\d+)\)/)?.[1],
+        ),
+      ).toEqual(onHome.tabs);
+      expect(questTitles(all.container)).toEqual(onHome.quests);
+      for (const name of left) {
+        expect(screen.queryByText(name)).toBeNull();
+      }
+      expect(all.container.textContent).not.toMatch(
+        /statusProposed|statusCompleted|statusPaused/,
+      );
+    });
+
     it('is one list of clickable rows with no buttons or Open quest links', () => {
       gate.feed = homeFeed({
         quests: [homeQuest()],

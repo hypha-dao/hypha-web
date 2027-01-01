@@ -586,9 +586,23 @@ describe('SEE ALL search and space filter', () => {
             id: 402,
             slug: 'treasury',
             name: 'Rebalance the treasury',
+            spaceSlug: 'hypha-tokenomics',
+            spaceTitle: 'Hypha Tokenomics',
+          }),
+          // Not active: on neither Home nor this page.
+          homeQuest({
+            id: 403,
+            slug: 'ai-architecture',
+            name: 'Proposed quest sentinel',
             status: 'proposed',
             spaceSlug: 'hypha-tokenomics',
             spaceTitle: 'Hypha Tokenomics',
+          }),
+          homeQuest({
+            id: 404,
+            slug: 'old-pilot',
+            name: 'Completed quest sentinel',
+            status: 'completed',
           }),
         ],
         milestones: [homeMilestone()],
@@ -617,7 +631,7 @@ describe('SEE ALL search and space filter', () => {
         .find((entry) => entry.textContent?.startsWith(label))!;
     }
 
-    it('lists the three parts in order, with every led quest', () => {
+    it('lists the three parts in order, with active quests only', () => {
       gate.feed = adventuresFeed();
       render(<HomeAdventuresAll lang="en" />);
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
@@ -629,6 +643,8 @@ describe('SEE ALL search and space filter', () => {
         'groupTasksAssigned2',
       ]);
       expect(screen.getByText('Rebalance the treasury')).toBeTruthy();
+      expect(screen.queryByText('Proposed quest sentinel')).toBeNull();
+      expect(screen.queryByText('Completed quest sentinel')).toBeNull();
       expect(
         screen
           .getAllByRole('link')
@@ -640,7 +656,7 @@ describe('SEE ALL search and space filter', () => {
       ]);
     });
 
-    it('lists every quest the viewer is part of, leads first, with role pills', () => {
+    it('lists the active quests the viewer is part of, leads first, with role pills', () => {
       gate.feed = homeFeed({
         spaces,
         quests: [
@@ -656,6 +672,18 @@ describe('SEE ALL search and space filter', () => {
             role: 'lead',
           }),
           homeQuest({ id: 423, name: 'Lead active sentinel', role: 'lead' }),
+          homeQuest({
+            id: 424,
+            name: 'Lead proposed sentinel',
+            status: 'proposed',
+            role: 'lead',
+          }),
+          homeQuest({
+            id: 425,
+            name: 'Member paused sentinel',
+            status: 'paused',
+            role: 'member',
+          }),
         ],
         milestones: [],
         tasks: [],
@@ -666,24 +694,39 @@ describe('SEE ALL search and space filter', () => {
         rows.map(
           (row) => within(row).getByTestId('home-row-title').textContent,
         ),
-      ).toEqual([
-        'Lead active sentinel',
-        'Lead completed sentinel',
-        'Member active sentinel',
-      ]);
-      expect(rows.map((row) => row.textContent?.includes('roleLead'))).toEqual([
-        true,
-        true,
-        false,
-      ]);
-      expect(rows[2]?.textContent).toContain('roleMember');
-      expect(rows[1]?.textContent).toContain('statusCompleted');
+      ).toEqual(['Lead active sentinel', 'Member active sentinel']);
+      expect(rows[0]?.textContent).toContain('roleLead');
+      expect(rows[1]?.textContent).toContain('roleMember');
+      expect(
+        rows.map((row) => row.textContent?.includes('statusActive')),
+      ).toEqual([true, true]);
+      // The page counts what it lists: the quests left out are in no number.
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+        'adventuresPageTitle:{"count":2}',
+      );
+      expect(tab('filterQuests').textContent).toBe('filterQuests(2)');
+    });
+
+    it('says there are no quests when none of them is active', () => {
+      gate.feed = homeFeed({
+        spaces,
+        quests: [
+          homeQuest({ id: 431, status: 'proposed' }),
+          homeQuest({ id: 432, status: 'completed' }),
+        ],
+        milestones: [],
+        tasks: [],
+      });
+      render(<HomeAdventuresAll lang="en" />);
+      expect(screen.queryByTestId('home-quest-row')).toBeNull();
+      expect(screen.getByText('questsPartOfEmpty')).toBeTruthy();
+      expect(tab('filterQuests').textContent).toBe('filterQuests(0)');
     });
 
     it('colours the quest, milestone and task pills as Home does, and no other pill', () => {
       gate.feed = homeFeed({
         spaces,
-        quests: [homeQuest({ status: 'completed', role: 'lead' })],
+        quests: [homeQuest({ role: 'lead' })],
         milestones: [homeMilestone()],
         tasks: [homeTask()],
       });
@@ -699,7 +742,7 @@ describe('SEE ALL search and space filter', () => {
       expect(toned('home-task-row')).toEqual([['kindTask', 'task']]);
       // The role and the status stay the neutral hairline pill.
       const quest = screen.getByTestId('home-quest-row');
-      for (const text of ['roleLead', 'statusCompleted']) {
+      for (const text of ['roleLead', 'statusActive']) {
         const pill = within(quest).getByText(text, { selector: 'span' });
         expect(pill.getAttribute('data-tone')).toBeNull();
         expect(pill.className).toContain('text-muted-foreground');
