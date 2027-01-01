@@ -87,7 +87,14 @@ export const ConnectedButtonProfile = ({
     setLoggingIn,
     user,
     isLoading: isAuthLoading,
+    isLoggingOut = false,
   } = useAuthentication();
+  // A sign-out that has started: the session is still there for a moment (it
+  // ends after a round trip to the sign-in service), and the header is
+  // already not this member's. No avatar, no profile menu and no member
+  // navigation from the click on; the sign-in buttons come when it has ended.
+  const isLeaving = isAuthenticated && isLoggingOut;
+  const isConnected = isAuthenticated && !isLeaving;
   const { person, isLoading: isPersonLoading, meError } = useMe();
   // After inactivity a /me refresh can briefly look like "no profile". Once
   // this session has seen a person, do not send them to the welcome flow.
@@ -333,10 +340,10 @@ export const ConnectedButtonProfile = ({
 
   return (
     <ButtonProfile
-      address={user?.wallet?.address}
-      person={person ?? undefined}
-      isConnected={isAuthenticated}
-      isAuthLoading={isAuthLoading}
+      address={isConnected ? user?.wallet?.address : undefined}
+      person={isConnected ? person ?? undefined : undefined}
+      isConnected={isConnected}
+      isAuthLoading={isAuthLoading || isLeaving}
       onLogin={login}
       onLogout={handleLogout}
       loggingOut={loggingOut}

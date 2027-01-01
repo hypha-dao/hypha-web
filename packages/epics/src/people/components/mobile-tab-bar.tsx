@@ -139,7 +139,7 @@ export function MobileTabBar({
   const { data: membership } = useMemberIntelligence();
   const memberSpaces = membership?.spaces ?? [];
   const singleSpace = memberSpaces.length === 1 ? memberSpaces[0] : null;
-  const { isAuthenticated, logout } = useAuthentication();
+  const { isAuthenticated, isLoggingOut, logout } = useAuthentication();
   // The Spaces tab opens the member's last space, read from their own visit
   // history: this renders again when it is known whose that is.
   useRecentSpaceOwner();
@@ -453,7 +453,7 @@ export function MobileTabBar({
                   : t('switchToDarkMode')}
               </span>
             </button>
-            {isAuthenticated ? (
+            {isAuthenticated && !isLoggingOut ? (
               <button
                 type="button"
                 className="flex w-full items-center px-3 py-3 text-left text-2 text-error-11 hover:bg-accent-2"
