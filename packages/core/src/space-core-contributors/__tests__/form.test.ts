@@ -114,6 +114,16 @@ describe('coreContributorFormFromRecord', () => {
     person: { address: '0x1111111111111111111111111111111111111111' },
   };
 
+  it('leaves out the compensation period and expected compensation a role does not state', () => {
+    const form = coreContributorFormFromRecord({
+      ...saved,
+      compensationPeriod: null,
+    } as unknown as CoreContributorRecord);
+    expect(Object.keys(form)).not.toContain('compensationPeriod');
+    expect(Object.keys(form)).not.toContain('payouts');
+    expect(form.roleTitle).toBe('Community steward');
+  });
+
   it.each([1, 40, 100])(
     'restores the saved time commitment of %s%%',
     (timeCommitmentPercent) => {

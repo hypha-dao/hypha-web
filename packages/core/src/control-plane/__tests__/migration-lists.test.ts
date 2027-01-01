@@ -459,6 +459,60 @@ describe('migration 0147 overview core contributors hypha spaces', () => {
   });
 });
 
+describe('migration 0148 makes the core contributor compensation period optional', () => {
+  const TAG_OPTIONAL_PERIOD =
+    '0148_core_contributor_optional_compensation_period';
+  const optionalPeriodSql = readFileSync(
+    path.join(MIGRATIONS, `${TAG_OPTIONAL_PERIOD}.sql`),
+    'utf8',
+  );
+  /** The statements the migrator runs: comment lines are not sent. */
+  const statements = optionalPeriodSql
+    .split('--> statement-breakpoint')
+    .map((statement) =>
+      statement
+        .split('\n')
+        .filter((line) => !line.trimStart().startsWith('--'))
+        .join('\n')
+        .trim(),
+    );
+  const journal = JSON.parse(
+    readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8'),
+  ) as { entries: { idx: number; tag: string; when: number }[] };
+
+  it('only drops NOT NULL on the period, which is safe to run again', () => {
+    expect(statements).toEqual([
+      'ALTER TABLE "space_core_contributors" ALTER COLUMN "compensation_period" DROP NOT NULL;',
+    ]);
+    expect(spaceCoreContributors.compensationPeriod.name).toBe(
+      'compensation_period',
+    );
+    expect(spaceCoreContributors.compensationPeriod.notNull).toBe(false);
+  });
+
+  it('leaves expected compensation as it was: a list that defaults to empty', () => {
+    expect(spaceCoreContributors.payouts.notNull).toBe(true);
+    expect(spaceCoreContributors.payouts.hasDefault).toBe(true);
+  });
+
+  it('is the journal entry after 0147, with a later time', () => {
+    const entry = journal.entries.find(
+      (item) => item.tag === TAG_OPTIONAL_PERIOD,
+    );
+    const previous = journal.entries.find(
+      (item) => item.tag === '0147_overview_core_contributors_hypha_spaces',
+    );
+    expect(entry?.idx).toBe(148);
+    expect(previous?.idx).toBe(147);
+    expect(entry!.when).toBeGreaterThan(previous!.when);
+    // Drizzle applies by `when`: every earlier entry is older.
+    for (const item of journal.entries) {
+      if (item.idx >= entry!.idx) continue;
+      expect(item.when).toBeLessThan(entry!.when);
+    }
+  });
+});
+
 describe('migration 0119 matches the Drizzle schema', () => {
   const TAG_VOTES = '0119_channel_publish_votes_onchain';
   const votesSql = readFileSync(

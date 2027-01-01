@@ -131,7 +131,14 @@ function mapRow(
   now: Date,
 ): CoreContributorRecord | null {
   if (!isCoreContributorDurationUnit(row.durationUnit)) return null;
-  if (!isCoreContributorCompensationPeriod(row.compensationPeriod)) return null;
+  // The period is optional: a role without one is listed, with none.
+  const compensationPeriod = row.compensationPeriod ?? null;
+  if (
+    compensationPeriod !== null &&
+    !isCoreContributorCompensationPeriod(compensationPeriod)
+  ) {
+    return null;
+  }
   return {
     id: row.id,
     spaceId: row.spaceId,
@@ -150,7 +157,7 @@ function mapRow(
     frequency: isCoreContributorFrequency(row.frequency)
       ? row.frequency
       : 'monthly',
-    compensationPeriod: row.compensationPeriod,
+    compensationPeriod,
     payouts: parsePayouts(row.payouts),
     responsibilities: parseResponsibilities(row.responsibilities),
     status: effectiveStatus(row, now),

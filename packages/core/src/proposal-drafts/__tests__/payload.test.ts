@@ -260,6 +260,55 @@ describe('type-specific validation uses the form’s own rules', () => {
     if (!checked.ok) expect(checked.issues[0]!.path).toBe('durationValue');
   });
 
+  it('core contributor: the compensation period and expected compensation are optional', () => {
+    const fields = describeProposalDraftFields('core-contributor');
+    const period = fields.find((field) => field.name === 'compensationPeriod');
+    const payouts = fields.find((field) => field.name === 'payouts');
+    expect(period).toMatchObject({
+      required: false,
+      type: 'enum',
+      values: ['week', 'month', 'quarter', 'year', 'one_time'],
+    });
+    expect(payouts).toMatchObject({ required: false, type: 'array' });
+    expect(payouts?.rules).toBeUndefined();
+    expect(payouts?.items?.fields?.map((field) => field.name)).toEqual([
+      'amount',
+      'token',
+    ]);
+
+    // A draft with neither is one the form accepts as it is.
+    const complete = {
+      title: 'Treasurer role',
+      description: 'Keeps the books.',
+      recipient: '0x1111111111111111111111111111111111111111',
+      roleTitle: 'Treasurer',
+      durationValue: 6,
+      durationUnit: 'months',
+      timeCommitmentPercent: 50,
+      responsibilities: [{ text: 'Keep the books' }],
+    };
+    expect(
+      checkProposalDraftFields('core-contributor', complete),
+    ).toMatchObject({ ok: true });
+    expect(proposalDraftOpenIssues('core-contributor', complete)).toEqual([]);
+    expect(
+      proposalDraftOpenIssues('core-contributor', { ...complete, payouts: [] }),
+    ).toEqual([]);
+
+    // A value that is given is still checked.
+    const wrong = checkProposalDraftFields('core-contributor', {
+      compensationPeriod: 'fortnight',
+      payouts: [{ amount: '5' }],
+    });
+    expect(wrong.ok).toBe(false);
+    if (!wrong.ok) {
+      expect(wrong.issues.map((issue) => issue.path)).toEqual([
+        'compensationPeriod',
+        'payouts.0.token',
+      ]);
+    }
+  });
+
   it('funding: a recipient must be a wallet address', () => {
     const bad = checkProposalDraftFields('deploy-funds', { recipient: 'ada' });
     expect(bad.ok).toBe(false);

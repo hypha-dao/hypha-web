@@ -199,3 +199,93 @@ describe('createCoreContributorRole time commitment', () => {
     },
   );
 });
+
+describe('createCoreContributorRole optional compensation', () => {
+  const member = { readOnChainMemberAddresses: async () => [RECIPIENT] };
+  // The role as the form sends it when both fields are left empty.
+  const neither = Object.fromEntries(
+    Object.entries(input).filter(
+      ([key]) => !['compensationPeriod', 'payouts', 'frequency'].includes(key),
+    ),
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.findPersonByWeb3Address.mockResolvedValue({
+      id: 3,
+      address: RECIPIENT,
+    });
+    mocks.findSpaceById.mockResolvedValue({ id: 8, web3SpaceId: 3128 });
+    mocks.getSpaceCoreContributorByDocumentId
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(record);
+  });
+
+  it('creates a role with no compensation period and no expected compensation', async () => {
+    const db = createDb();
+    const result = await createCoreContributorRole(neither as never, {
+      db: db as never,
+      origin: appOrigin(),
+      ...member,
+    });
+
+    expect(result).toEqual({ ok: true, contributor: record });
+    expect(db.insertedValues).toMatchObject({
+      roleTitle: 'Lead',
+      compensationPeriod: null,
+      payouts: [],
+      // The hidden, required frequency column gets its default.
+      frequency: 'monthly',
+    });
+  });
+
+  it('stores a blank starter row as no expected compensation', async () => {
+    const db = createDb();
+    await createCoreContributorRole(
+      { ...neither, payouts: [{ amount: '', token: '' }] } as never,
+      { db: db as never, origin: appOrigin(), ...member },
+    );
+    expect(db.insertedValues?.payouts).toEqual([]);
+    expect(db.insertedValues?.compensationPeriod).toBeNull();
+  });
+
+  it('stores each field without the other', async () => {
+    const onlyPeriod = createDb();
+    await createCoreContributorRole(
+      { ...neither, compensationPeriod: 'year' } as never,
+      { db: onlyPeriod as never, origin: appOrigin(), ...member },
+    );
+    expect(onlyPeriod.insertedValues).toMatchObject({
+      compensationPeriod: 'year',
+      frequency: 'annually',
+      payouts: [],
+    });
+
+    mocks.getSpaceCoreContributorByDocumentId
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(record);
+    const onlyPayouts = createDb();
+    await createCoreContributorRole(
+      { ...neither, payouts: [{ amount: '1', token: OTHER }] } as never,
+      { db: onlyPayouts as never, origin: appOrigin(), ...member },
+    );
+    expect(onlyPayouts.insertedValues).toMatchObject({
+      compensationPeriod: null,
+      payouts: [{ amount: '1', token: OTHER }],
+    });
+  });
+
+  it.each([
+    [{ compensationPeriod: 'fortnight' }],
+    [{ payouts: [{ amount: '5', token: '' }] }],
+    [{ payouts: [{ amount: '0', token: OTHER }] }],
+  ])('refuses the given value %j and writes nothing', async (given) => {
+    const db = createDb();
+    const result = await createCoreContributorRole(
+      { ...neither, ...given } as never,
+      { db: db as never, origin: appOrigin(), ...member },
+    );
+    expect(result).toEqual({ ok: false, error: 'invalid_input' });
+    expect(db.inserted).toBe(false);
+  });
+});
