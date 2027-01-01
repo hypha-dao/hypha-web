@@ -333,6 +333,8 @@ export {
   useAfterIdle,
   useEnergyGatedSWRKey,
   useEnergyOverviewIdleGate,
+  useNavPrefetchGate,
 } from './use-after-idle';
+export { holdDetailScreenSettled } from './detail-screen-settled';
 export * from './composer';
 export * from './action-capabilities';

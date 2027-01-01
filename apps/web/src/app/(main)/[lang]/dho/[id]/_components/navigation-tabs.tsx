@@ -27,7 +27,7 @@ import {
   type SpaceSectionNavKey,
   useAiPanel,
   toScreenLinkPrefetch,
-  useEnergyOverviewIdleGate,
+  useNavPrefetchGate,
   useSpaceEnergy,
 } from '@hypha-platform/epics';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
@@ -50,7 +50,7 @@ export function NavigationTabs({
   const tTreasury = useTranslations('TreasuryTab');
   const tCoherence = useTranslations('CoherenceTab');
   const { open: aiPanelOpen } = useAiPanel();
-  const prefetchNav = useEnergyOverviewIdleGate();
+  const prefetchNav = useNavPrefetchGate();
   const pathname = usePathname();
   const activeTab = React.useMemo(
     () => getActiveTabFromPath(pathname),

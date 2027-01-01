@@ -7,6 +7,7 @@ import {
   useSpaceDocumentsWithStatuses,
   PROPOSAL_DOCUMENTS_DEFAULT_ORDER,
   useDbTokens,
+  holdDetailScreenSettled,
 } from '@hypha-platform/epics';
 import { useParams } from 'next/navigation';
 import { useMembers } from '@web/hooks/use-members';
@@ -83,6 +84,13 @@ export function ProposalOverlay({
   // The head and the body do not wait on it: they come from the document.
   const isProposalDataPending =
     document?.web3ProposalId != null && !proposalDetails && !proposalError;
+  // The nav bars hold their screen prefetch on this URL until the proposal
+  // and its vote are in, so a dozen other screens do not load ahead of it.
+  const isProposalSettled = !isLoading && !isProposalDataPending;
+  useEffect(() => {
+    if (!isProposalSettled) return;
+    return holdDetailScreenSettled();
+  }, [isProposalSettled]);
   const { mutate: votersMutate, myVote } = useMyVote(documentSlug);
   const {
     handleAccept,

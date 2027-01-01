@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Sparkles } from 'lucide-react';
 import { cn } from '@hypha-platform/ui-utils';
 import { OptimizedAvatarImage } from '../../common/optimized-avatar-image';
-import { useEnergyOverviewIdleGate } from '../../common/use-after-idle';
+import { useNavPrefetchGate } from '../../common/use-after-idle';
 
 /** Circular space avatar from the space switcher, including its Sparkles fallback. */
 export function SpaceSwitcherMark({
@@ -48,7 +48,7 @@ export const SpaceSwitcherOption = forwardRef<
   { title, iconUrl, className, prefetch, ...props },
   ref,
 ) {
-  const prefetchNav = useEnergyOverviewIdleGate();
+  const prefetchNav = useNavPrefetchGate();
   return (
     <Link
       ref={ref}

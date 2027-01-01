@@ -3,6 +3,10 @@
 import * as React from 'react';
 import { usePathname } from 'next/navigation';
 
+import {
+  isProposalDetailPath,
+  useDetailScreenSettled,
+} from './detail-screen-settled';
 import { useEnergySevenDaySettled } from './energy-seven-day-settled';
 import { isEnergyTabPath } from './get-active-tab-from-path';
 
@@ -75,6 +79,36 @@ export function useEnergyOverviewIdleGate(): boolean {
   if (!pathname) return false;
   if (!isEnergyTabPath(pathname)) return true;
   return sevenDaySettled;
+}
+
+/** A detail screen that never reports in must not hold prefetch for good. */
+const DETAIL_SETTLE_LIMIT_MS = 8_000;
+
+/**
+ * Prefetch of the screens the nav opens. Waits like every energy-gated
+ * background fetch. On a proposal opened by its own URL it also waits until
+ * the proposal has loaded (or `DETAIL_SETTLE_LIMIT_MS`): the nav bars
+ * prefetch a dozen full screens, and they were loading ahead of the one the
+ * person asked for.
+ */
+export function useNavPrefetchGate(): boolean {
+  const pathname = usePathname();
+  const energyReady = useEnergyOverviewIdleGate();
+  const detailSettled = useDetailScreenSettled();
+  const waiting = isProposalDetailPath(pathname) && !detailSettled;
+  const [expiredPath, setExpiredPath] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setTimeout(
+      () => setExpiredPath(pathname),
+      DETAIL_SETTLE_LIMIT_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [pathname, waiting]);
+
+  if (!energyReady) return false;
+  return !waiting || expiredPath === pathname;
 }
 
 /** Drop a SWR key while the energy route is still waiting on 7d. */

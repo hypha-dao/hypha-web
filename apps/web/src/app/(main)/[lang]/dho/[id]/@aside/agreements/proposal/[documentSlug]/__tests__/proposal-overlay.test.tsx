@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * What the proposal overlay waits for, and what it asks for. The document is
  * enough for the head and the body; the on-chain details only hold back the
  * voting block. The space-scoped reads use the row the server handed over,
- * and the whole members roster is only asked for where it is read.
+ * and the whole members roster is only asked for where it is read. Once the
+ * proposal and its vote are in, the overlay reports it, which is what the nav
+ * bars wait for before they prefetch other screens.
  */
 
 type DetailProps = Record<string, unknown>;
@@ -21,6 +23,7 @@ const state = vi.hoisted(() => ({
   detailProps: undefined as DetailProps | undefined,
   membersArgs: [] as Array<Record<string, unknown>>,
   documentsArgs: [] as Array<Record<string, unknown>>,
+  settledHolds: 0,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -50,6 +53,12 @@ vi.mock('@hypha-platform/epics', () => ({
     return { update: async () => undefined };
   },
   useDbTokens: () => ({ tokens: [] }),
+  holdDetailScreenSettled: () => {
+    state.settledHolds += 1;
+    return () => {
+      state.settledHolds -= 1;
+    };
+  },
 }));
 vi.mock('@hypha-platform/core/client', () => ({
   useJwt: () => ({ jwt: null }),
@@ -117,6 +126,7 @@ beforeEach(() => {
   state.detailProps = undefined;
   state.membersArgs = [];
   state.documentsArgs = [];
+  state.settledHolds = 0;
 });
 
 afterEach(cleanup);
@@ -157,6 +167,57 @@ describe('proposal overlay loading', () => {
     render(<ProposalOverlay space={SERVER_SPACE} />);
 
     expect(state.detailProps?.isLoading).toBe(true);
+  });
+});
+
+describe('proposal overlay settled report', () => {
+  it('does not report while the document is loading', () => {
+    state.documentLoading = true;
+
+    render(<ProposalOverlay space={SERVER_SPACE} />);
+
+    expect(state.settledHolds).toBe(0);
+  });
+
+  it('does not report while the vote is still on its way from the chain', () => {
+    state.document = proposalDocument('Space Context');
+
+    render(<ProposalOverlay space={SERVER_SPACE} />);
+
+    expect(state.settledHolds).toBe(0);
+  });
+
+  it('reports once the document and the vote are in, and withdraws on close', () => {
+    state.document = proposalDocument('Space Context');
+    const view = render(<ProposalOverlay space={SERVER_SPACE} />);
+    expect(state.settledHolds).toBe(0);
+
+    state.proposalDetails = { tokens: [] };
+    view.rerender(<ProposalOverlay space={SERVER_SPACE} />);
+    expect(state.settledHolds).toBe(1);
+
+    view.unmount();
+    expect(state.settledHolds).toBe(0);
+  });
+
+  it('reports when the chain read fails, so nothing waits on it for good', () => {
+    state.document = proposalDocument('Space Context');
+    state.proposalError = new Error('rpc down');
+
+    render(<ProposalOverlay space={SERVER_SPACE} />);
+
+    expect(state.settledHolds).toBe(1);
+  });
+
+  it('reports for a document that has no vote on the chain', () => {
+    state.document = {
+      ...proposalDocument('Space Context'),
+      web3ProposalId: null,
+    };
+
+    render(<ProposalOverlay space={SERVER_SPACE} />);
+
+    expect(state.settledHolds).toBe(1);
   });
 });
 

@@ -28,7 +28,7 @@ import {
 import { OptimizedAvatarImage } from '../../common/optimized-avatar-image';
 import {
   toLinkPrefetch,
-  useEnergyOverviewIdleGate,
+  useNavPrefetchGate,
 } from '../../common/use-after-idle';
 import { resolveSpaceDisplayLogoUrl } from '../../spaces/utils/resolve-space-display-logo-url';
 import { groupSpacesByEcosystemRecency } from './order-spaces-by-ecosystem';
@@ -73,7 +73,7 @@ export function MemberHomeSpacesRail({
 }) {
   const t = useTranslations('MemberHome');
   const { resolvedTheme } = useTheme();
-  const prefetchNav = useEnergyOverviewIdleGate();
+  const prefetchNav = useNavPrefetchGate();
   const logoVariant = resolvedTheme === 'dark' ? 'dark' : 'light';
   const row = layout === 'row';
   const [recentSlugs, setRecentSlugs] = useState<string[]>(() =>
