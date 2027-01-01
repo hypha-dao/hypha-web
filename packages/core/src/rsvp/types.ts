@@ -29,9 +29,22 @@ export type PublicRsvpEvent = {
   participantsConsent: string | null;
 };
 
+/**
+ * `account`: the sign-in's address. `confirmed`: another one, proven. Without an address: `waiting`
+ * for the link to be used, `expired` when it was not used in time, or `none`.
+ */
+export type RsvpEmailStatus =
+  | 'account'
+  | 'confirmed'
+  | 'waiting'
+  | 'expired'
+  | 'none';
+
 /** The signed-in account's own RSVP. */
 export type MyRsvpRegistration = {
-  email: string;
+  /** Where the event emails go. Null until there is an address the guest proved to own. */
+  email: string | null;
+  emailStatus: RsvpEmailStatus;
   firstName: string;
   lastName: string | null;
   attendance: RsvpAttendanceOption;
@@ -70,9 +83,14 @@ export type RsvpErrorCode =
   | 'form_changed'
   | 'invalid_rsvp'
   | 'name_required'
-  | 'email_required'
   | 'account_lookup_failed'
   | 'not_registered'
+  | 'invalid_email'
+  | 'no_account_email'
+  | 'email_link_too_soon'
+  | 'email_link_limit'
+  | 'email_link_max'
+  | 'email_link_not_sent'
   | 'not_organiser';
 
 export type RsvpIssue = { path: string; message: string };

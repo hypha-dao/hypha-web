@@ -1048,15 +1048,22 @@
     {
       "idx": 149,
       "version": "7",
-      "when": 1798803087656,
-      "tag": "0149_people_home_layout",
+      "when": 1798815353727,
+      "tag": "0149_rsvp_email_choice",
       "breakpoints": true
     },
     {
       "idx": 150,
       "version": "7",
-      "when": 1798803087657,
-      "tag": "0150_coherences_last_comment_at",
+      "when": 1798844733832,
+      "tag": "0150_people_home_layout",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1798844733833,
+      "tag": "0151_coherences_last_comment_at",
       "breakpoints": true
     }
   ]

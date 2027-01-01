@@ -38,6 +38,7 @@ function dueEmail(
   event: RsvpEvent,
   registration: RsvpRegistration,
 ): RsvpEmailKind | null {
+  if (!registration.email) return null;
   if (!registration.confirmationSentAt) return 'confirmation';
   const missesLink =
     joinUrlFor(event, registration) && !registration.joinLinkSentAt;
@@ -53,7 +54,7 @@ const absolute = (calendar: RsvpCalendar | null) =>
 function emailOf(
   kind: RsvpEmailKind,
   event: RsvpEvent,
-  registration: RsvpRegistration,
+  registration: RsvpRegistration & { email: string },
 ): RsvpEmail {
   const form = formOf(event);
   const lang = pickRsvpLang(form, [registration.lang]);
@@ -97,9 +98,10 @@ export async function sendDueRsvpEmail(
       { db },
     );
     const kind = registration && dueEmail(event, registration);
-    if (!kind) return;
+    const to = registration?.email;
+    if (!kind || !to) return;
 
-    const email = emailOf(kind, event, registration);
+    const email = emailOf(kind, event, { ...registration, email: to });
     const claim = {
       registration,
       kind,

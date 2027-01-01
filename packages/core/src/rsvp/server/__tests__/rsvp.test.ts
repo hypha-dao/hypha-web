@@ -88,7 +88,12 @@ const row = (over: Record<string, unknown> = {}) => ({
   eventId: 7,
   sub: SUB,
   personId: null,
-  email: 'verified@example.test',
+  email: 'verified@example.test' as string | null,
+  emailSource: 'account' as string | null,
+  emailConfirmedAt: null,
+  emailLinkNonce: null,
+  emailLinkSentAt: null,
+  emailLinkCount: 0,
   firstName: 'Guest',
   lastName: 'Example',
   attendance: 'live',
@@ -633,12 +638,63 @@ describe('saveMyRsvp', () => {
     expect(mocks.upsertRsvpRegistration).not.toHaveBeenCalled();
   });
 
-  it('saves nothing without a verified email', async () => {
-    mocks.findPrivyVerifiedEmail.mockResolvedValueOnce({
+  it('saves a wallet sign-in without an email, with the link to join', async () => {
+    mocks.findPrivyVerifiedEmail.mockResolvedValue({ ok: true, email: null });
+    expect(await save({ ...body, emailChoice: 'account' })).toMatchObject({
       ok: true,
-      email: null,
+      value: {
+        joinUrl: JOIN_URL,
+        calendar: { icsPath: expect.any(String) },
+        registration: { email: null, emailStatus: 'none' },
+      },
     });
-    expect(await save()).toEqual({ ok: false, error: 'email_required' });
+    expect(savedInput()).toMatchObject({ email: null, emailChange: 'account' });
+  });
+
+  it('saves the choice of another email without asking for the account’s', async () => {
+    mocks.findPrivyVerifiedEmail.mockResolvedValue({ ok: false, reason: 'x' });
+    expect(await save({ ...body, emailChoice: 'other' })).toMatchObject({
+      ok: true,
+    });
+    expect(savedInput()).toMatchObject({ email: null, emailChange: 'keep' });
+    expect(mocks.findPrivyVerifiedEmail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['account', {}, 'refresh'],
+    ['confirmed', { emailConfirmedAt: NOW }, 'keep'],
+    [null, { email: null, emailLinkNonce: 'n' }, 'keep'],
+  ])(
+    'keeps where the emails go when an edit does not say (%s)',
+    async (emailSource, over, emailChange) => {
+      mocks.findRsvpRegistration.mockResolvedValue(
+        row({ emailSource, ...over }),
+      );
+      await save();
+      expect(savedInput()).toMatchObject({ emailChange });
+    },
+  );
+
+  it.each([
+    ['account', { email: 'a@example.test' }],
+    ['confirmed', { email: 'a@example.test', emailSource: 'confirmed' }],
+    ['waiting', { emailLinkNonce: 'n', emailLinkSentAt: NOW }],
+    [
+      'expired',
+      {
+        emailLinkNonce: 'n',
+        emailLinkSentAt: new Date(NOW.getTime() - 72 * 3_600_000),
+      },
+    ],
+    ['none', {}],
+  ])('tells the page that the email is: %s', async (emailStatus, over) => {
+    mocks.findRsvpRegistration.mockResolvedValue(row({ email: null, ...over }));
+    expect(
+      await getMyRsvp({ eventSlug: 'episode', sub: SUB }, ctx),
+    ).toMatchObject({ value: { registration: { emailStatus } } });
+  });
+
+  it('saves nothing when the account cannot be looked up', async () => {
     mocks.findPrivyVerifiedEmail.mockResolvedValueOnce({
       ok: false,
       reason: 'timeout',
@@ -661,7 +717,7 @@ describe('saveMyRsvp', () => {
         ok: true,
       });
       expect(savedInput()).toMatchObject({
-        email: 'stored@example.test',
+        emailChange: 'keep',
         contactConsentAt: null,
       });
     },

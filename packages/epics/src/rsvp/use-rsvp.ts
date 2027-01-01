@@ -1,7 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { MyRsvp, PublicRsvpEvent } from '@hypha-platform/core/rsvp';
+import type {
+  MyRsvp,
+  PublicRsvpEvent,
+  RsvpEmailInput,
+} from '@hypha-platform/core/rsvp';
 import { finishProfile } from './finish-profile';
 import {
   announceRsvp,
@@ -20,6 +24,7 @@ import {
 import {
   EMPTY_VALUES,
   fitAnswers,
+  looksLikeEmail,
   overSaved,
   RSVP_CHOICES,
   toggleOption,
@@ -41,7 +46,11 @@ export type RsvpAuth = {
 };
 
 export type RsvpNotice = { code: string; seconds?: number };
-export type RsvpNameErrors = { firstName?: true; lastName?: true };
+export type RsvpNameErrors = {
+  firstName?: true;
+  lastName?: true;
+  email?: true;
+};
 
 type ProfileNames = { firstName: string; lastName: string };
 export type ProfileStep =
@@ -87,6 +96,9 @@ export function useRsvp({
   const [invalid, setInvalid] = useState<readonly string[]>([]);
   const [profile, setProfile] = useState<ProfileStep | null>(null);
   const [justCreated, setJustCreated] = useState(false);
+  /** The address a link was sent to, known only to the page it was typed in. */
+  const [linkSentTo, setLinkSentTo] = useState<string | null>(null);
+  const [emailProblem, setEmailProblem] = useState<RsvpNotice | null>(null);
   const [focus, setFocus] = useState<RsvpFocus | null>(null);
   const [restored, setRestored] = useState(false);
   const [tracking, setTracking] = useState<RsvpTracking>({});
@@ -290,11 +302,47 @@ export function useRsvp({
     [fail, reloadForm],
   );
 
+  /** Goes up with each save and each look, so that an older answer can be told apart. */
+  const latest = useRef(0);
+
+  /** An answer to a change, without losing a profile that was ready meanwhile. */
+  const applyChange = useCallback(
+    (value: MyRsvp) =>
+      setMe((last) => ({
+        ...value,
+        hasProfile: value.hasProfile || Boolean(last?.hasProfile),
+        inviteCode: value.inviteCode ?? last?.inviteCode ?? null,
+      })),
+    [],
+  );
+
+  /** The guest came back during a save: look once it is done. */
+  const lookAfter = useRef(false);
+
+  /** What the link, opened in another tab, did. */
+  const look = useCallback(async () => {
+    if (running.current) {
+      lookAfter.current = true;
+      return;
+    }
+    const { api: calls } = now.current;
+    const started = (latest.current += 1);
+    const mine = await calls.me();
+    // A save or another look since then knows better than this answer.
+    if (now.current.api !== calls || latest.current !== started || !mine.ok)
+      return;
+    applyChange(mine.value);
+    // What went wrong with a link does not matter once the address is confirmed.
+    if (mine.value.registration?.emailStatus === 'confirmed')
+      setEmailProblem(null);
+  }, [applyChange]);
+
   /** One save at a time. `left` tells whether the page or the account it started with is gone. */
   const saving = useCallback(
     async (run: (left: () => boolean) => Promise<void>) => {
       if (running.current) return;
       running.current = true;
+      latest.current += 1;
       const { signal } = alive.current;
       const { accountId: started } = now.current.auth;
       const left = () =>
@@ -307,11 +355,39 @@ export function useRsvp({
         running.current = false;
         if (!signal.aborted) {
           setBusy(null);
-          if (left() && now.current.auth.accountId) void checkRef.current();
+          const again = lookAfter.current;
+          lookAfter.current = false;
+          if (left()) {
+            if (now.current.auth.accountId) void checkRef.current();
+          } else if (again) void look();
         }
       }
     },
-    [],
+    [look],
+  );
+
+  const sendEmailChoice = useCallback(
+    async (input: RsvpEmailInput, left: () => boolean) => {
+      const { api: calls } = now.current;
+      const answer = await calls.setEmail(input);
+      if (left()) return;
+      if (answer.ok) {
+        setEmailProblem(null);
+        setLinkSentTo('email' in input ? input.email : null);
+        applyChange(answer.value);
+        return;
+      }
+      setEmailProblem({
+        code: answer.error,
+        ...(answer.retryAfterSeconds
+          ? { seconds: answer.retryAfterSeconds }
+          : {}),
+      });
+      // The last address may be gone by now.
+      const mine = await calls.me();
+      if (!left() && mine.ok) applyChange(mine.value);
+    },
+    [applyChange],
   );
 
   const save = useCallback(
@@ -357,6 +433,12 @@ export function useRsvp({
           answers: fitAnswers(shown.questions, sent.answers),
           contactConsent: sent.contactConsent,
           participantsConsent: sent.participantsConsent,
+          // Left out, a saved RSVP keeps the address it has.
+          ...(!sent.useAccountEmail
+            ? { emailChoice: 'other' as const }
+            : registration && !chosen.current.has('useAccountEmail')
+            ? {}
+            : { emailChoice: 'account' as const }),
           lang: shown.lang,
           ...from,
         });
@@ -372,8 +454,22 @@ export function useRsvp({
         setAskName(false);
         moveFocus('saved');
         resumeProfile(saved.value);
+        // The RSVP is safe: what happens to the link is told next to the address.
+        setEmailProblem(null);
+        setLinkSentTo(null);
+        if (!sent.useAccountEmail)
+          await sendEmailChoice({ email: sent.email.trim() }, left);
       }),
-    [askName, moveFocus, resumeProfile, saving, showOwn, showSaveFailure, slug],
+    [
+      askName,
+      moveFocus,
+      resumeProfile,
+      saving,
+      sendEmailChoice,
+      showOwn,
+      showSaveFailure,
+      slug,
+    ],
   );
 
   /** One press: the saved RSVP, now also live, without opening the form. */
@@ -384,17 +480,28 @@ export function useRsvp({
         if (left()) return;
         if (!answer.ok) return showSaveFailure(answer);
         const { value } = answer;
-        // The profile step may have finished meanwhile.
-        setMe((last) => ({
-          ...value,
-          hasProfile: value.hasProfile || Boolean(last?.hasProfile),
-          inviteCode: value.inviteCode ?? last?.inviteCode ?? null,
-        }));
+        applyChange(value);
         if (value.registration) setValues(valuesOf(value.registration));
         moveFocus('saved');
       }),
-    [moveFocus, saving, showSaveFailure],
+    [applyChange, moveFocus, saving, showSaveFailure],
   );
+
+  const setEmail = useCallback(
+    (input: RsvpEmailInput) => saving((left) => sendEmailChoice(input, left)),
+    [saving, sendEmailChoice],
+  );
+
+  // The link opens in another tab: back here, the page shows what it did.
+  const waiting = me?.registration?.emailStatus === 'waiting';
+  useEffect(() => {
+    if (!waiting) return;
+    const back = () => {
+      if (document.visibilityState === 'visible') void look();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [look, waiting]);
 
   // A reload starts here: what the guest had typed, and where they came from.
   useEffect(() => {
@@ -480,7 +587,11 @@ export function useRsvp({
     setMe(null);
     setProfile(null);
     setJustCreated(false);
+    setLinkSentTo(null);
+    setEmailProblem(null);
     if (!accountId) {
+      // The session ended: there is no account left to check.
+      setNotice((last) => (last?.code === 'check_failed' ? null : last));
       if (reopen.current) {
         reopen.current = false;
         now.current.auth.openSignIn();
@@ -490,7 +601,7 @@ export function useRsvp({
     reopen.current = false;
     const sameGuest = !owner.current || owner.current === accountId;
     if (!sameGuest) {
-      // The answers may stay, but each account gives its own consent.
+      // The answers may stay, but each account gives its own consent and address.
       carried.current = true;
       chosen.current.clear();
       setEditing(false);
@@ -498,6 +609,8 @@ export function useRsvp({
         ...last,
         contactConsent: false,
         participantsConsent: false,
+        useAccountEmail: true,
+        email: '',
       }));
     }
     owner.current = accountId;
@@ -544,10 +657,19 @@ export function useRsvp({
     touched.current = true;
     for (const key of RSVP_CHOICES) if (key in next) chosen.current.add(key);
     setValues((last) => ({ ...last, ...next }));
-    if (next.firstName?.trim())
-      setErrors(({ lastName }) => (lastName ? { lastName } : {}));
-    if (next.lastName?.trim())
-      setErrors(({ firstName }) => (firstName ? { firstName } : {}));
+    const settled = {
+      firstName: Boolean(next.firstName?.trim()),
+      lastName: Boolean(next.lastName?.trim()),
+      email: 'email' in next || Boolean(next.useAccountEmail),
+    };
+    setErrors(
+      (last) =>
+        Object.fromEntries(
+          Object.entries(last).filter(
+            ([key]) => !settled[key as keyof typeof settled],
+          ),
+        ) as RsvpNameErrors,
+    );
     if (next.answers) setInvalid([]);
   }, []);
 
@@ -610,7 +732,19 @@ export function useRsvp({
 
   const submit = useCallback(() => {
     if (running.current || busy) return;
-    const missing = needsName ? nameErrors(now.current.values) : {};
+    const { values: typed, auth: account } = now.current;
+    // A sign-in without an address, such as a wallet, has nothing to use instead.
+    const asksEmail =
+      !typed.useAccountEmail ||
+      (Boolean(account.accountId) &&
+        !account.email &&
+        // Not known yet: the field is off then, and the saved RSVP asks.
+        now.current.me !== null &&
+        !now.current.me.registration);
+    const missing: RsvpNameErrors = {
+      ...(needsName ? nameErrors(typed) : {}),
+      ...(asksEmail && !looksLikeEmail(typed.email) ? { email: true } : {}),
+    };
     setErrors(missing);
     setInvalid([]);
     setNotice(null);
@@ -650,6 +784,11 @@ export function useRsvp({
     change,
     submit,
     joinLive,
+    setEmail: (input: RsvpEmailInput) => void setEmail(input),
+    linkSentTo,
+    emailProblem,
+    /** The guest used the choice of the event emails on this form. */
+    emailChosen: chosen.current.has('useAccountEmail'),
     signIn,
     checkAgain: () => void check(),
     /** Leave this account and open sign-in again, with the answers kept. */

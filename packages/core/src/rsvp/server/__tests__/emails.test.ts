@@ -37,7 +37,9 @@ const event = {
 const row = (over: object = {}) => ({
   id: 'row-1',
   eventId: 7,
-  email: 'guest@example.test',
+  email: 'guest@example.test' as string | null,
+  emailSource: 'account',
+  emailConfirmedAt: null,
   firstName: 'Ada',
   attendance: 'live',
   lang: 'pt',
@@ -99,6 +101,15 @@ describe('sendDueRsvpEmail', () => {
       kind: 'confirmation',
       hasJoinLink: true,
     });
+  });
+
+  it('sends nothing while there is no proven address', async () => {
+    mocks.findRsvpRegistration.mockResolvedValue(
+      row({ email: null, emailSource: null, emailLinkNonce: 'waiting' }),
+    );
+    await run();
+    expect(mocks.claimRsvpEmail).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('never gives the link to a recording-only guest', async () => {

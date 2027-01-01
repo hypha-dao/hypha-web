@@ -7437,8 +7437,8 @@
     "member": "Al lid van Hypha?",
     "signIn": "Inloggen",
     "signInAgain": "Opnieuw inloggen",
-    "signInOther": "Op een andere manier inloggen",
     "signedInAs": "Ingelogd als {email}.",
+    "signedIn": "Je bent ingelogd.",
     "signOut": "Uitloggen",
     "submit": "Ik doe mee",
     "saveChanges": "Wijzigingen opslaan",
@@ -7462,6 +7462,14 @@
       "recording": "Ik wil de opname ontvangen",
       "both": "Allebei"
     },
+    "emailChoice": {
+      "label": "E-mailadres voor de e-mails over het evenement",
+      "useAccount": "Gebruik het e-mailadres van mijn Hypha-account",
+      "signedOut": "We gebruiken het e-mailadres waarmee je inlogt.",
+      "linkHelp": "We sturen een link naar dit adres om het te bevestigen.",
+      "noAccountEmail": "Je account heeft geen e-mailadres. Vertel ons waar we de e-mails over het evenement naartoe kunnen sturen. We sturen daar een link heen om het te bevestigen.",
+      "invalid": "Vul een geldig e-mailadres in."
+    },
     "consents": {
       "contact": "Hypha mag me e-mails sturen over toekomstige evenementen en nieuws. Ik kan me op elk moment uitschrijven."
     },
@@ -7476,6 +7484,45 @@
       "joinLive": "Toch live meedoen? Haal de link op!",
       "noLink": "De link om deel te nemen verschijnt hier voor het evenement.",
       "edit": "Mijn antwoorden wijzigen"
+    },
+    "savedEmail": {
+      "sentTo": "E-mails over het evenement gaan naar {email}.",
+      "change": "Wijzigen",
+      "title": "Waar mogen we de e-mails over het evenement naartoe sturen?",
+      "help": "We sturen een link naar het adres om het te bevestigen. Tot dan krijg je geen e-mails over het evenement.",
+      "expired": "De link die we stuurden is verlopen. Vul het adres opnieuw in voor een nieuwe. Tot dan krijg je geen e-mails over het evenement.",
+      "recording": "Je hebt ook een e-mailadres nodig om de opname te krijgen.",
+      "send": "Link sturen",
+      "waitingTitle": "Bevestig je e-mailadres",
+      "waiting": "We hebben een link gestuurd naar {email}. Open die en druk op ‘Bevestigen’ om de e-mails over het evenement te krijgen. Kun je hem niet vinden, kijk dan in je spammap.",
+      "waitingUnknown": "We hebben een link gestuurd naar het adres dat je opgaf. Open die en druk op ‘Bevestigen’ om de e-mails over het evenement te krijgen. Kun je hem niet vinden, kijk dan in je spammap.",
+      "again": "Opnieuw sturen",
+      "another": "Een ander e-mailadres gebruiken",
+      "newLink": "Nieuwe link aanvragen",
+      "useAccount": "Gebruik het e-mailadres van mijn account ({email})",
+      "errors": {
+        "invalid_email": "Vul een geldig e-mailadres in.",
+        "email_link_too_soon": "Wacht een minuut voordat je weer een link aanvraagt.",
+        "email_link_limit": "We kunnen nu geen links meer sturen. Probeer het morgen opnieuw of neem contact op met support.",
+        "email_link_max": "Je hebt het maximale aantal links voor deze aanmelding bereikt. Neem contact op met support.",
+        "email_link_not_sent": "De link kon niet worden verstuurd. Probeer het opnieuw."
+      }
+    },
+    "confirmEmail": {
+      "title": "Bevestig je e-mailadres",
+      "loading": "Link controleren…",
+      "question": "De e-mails over ‘{title}’ naar {email} sturen?",
+      "consent": "Dit geldt ook voor e-mails van Hypha over toekomstige evenementen en nieuws, zoals akkoord gegeven in het formulier.",
+      "confirm": "Bevestigen",
+      "doneTitle": "Je e-mailadres is bevestigd",
+      "done": "De e-mails over ‘{title}’ gaan naar {email}.",
+      "eventPage": "Naar de evenementpagina",
+      "expiredTitle": "Deze link is verlopen",
+      "expired": "Open de evenementpagina en vraag een nieuwe link aan.",
+      "invalidTitle": "Deze link werkt niet meer",
+      "invalid": "Misschien is hij vervangen door een nieuwere. Je kunt een nieuwe link aanvragen op de evenementpagina.",
+      "failedTitle": "Er ging iets mis",
+      "failed": "Open de link zo meteen opnieuw."
     },
     "time": {
       "event": "Tijd van het evenement: {date}"
@@ -7499,7 +7546,12 @@
       "recordingOnly": "Toch live meedoen? Haal de link op de evenementpagina op.",
       "page": "Bekijk de evenementpagina of wijzig je antwoorden",
       "questions": "Vragen? Schrijf naar {email}",
-      "rights": "© Hypha. Alle rechten voorbehouden."
+      "rights": "© Hypha. Alle rechten voorbehouden.",
+      "linkSubject": "Bevestig je e-mailadres: {title}",
+      "linkIntro": "Iemand, hopelijk jij, heeft gevraagd om de e-mails over ‘{title}’ op dit adres te krijgen.",
+      "linkButton": "Mijn e-mailadres bevestigen",
+      "linkCopy": "Of kopieer deze link naar je browser:",
+      "linkIgnore": "De link werkt 3 dagen. Heb je hier niet om gevraagd, dan kun je deze e-mail negeren."
     },
     "account": {
       "creating": "Je account wordt afgerond…",
@@ -7511,13 +7563,14 @@
       "readyHelp": "Je kunt het gebruiken wanneer je wilt.",
       "open": "Hypha openen",
       "errors": {
-        "email_taken": "Er is al een Hypha-account met dit e-mailadres. Log in met de methode die je de eerste keer gebruikte en bevestig je plek opnieuw.",
         "wallet_mismatch": "Dit e-mailadres hoort bij een Hypha-account met een andere wallet. Neem contact op met support, dan lossen we het samen op.",
         "wallet_taken": "Deze wallet hoort al bij een ander Hypha-account. Neem contact op met support, dan lossen we het samen op.",
-        "email_required": "Je account heeft geen e-mailadres dat we kunnen gebruiken, en je Hypha-profiel heeft er een nodig. Je kunt er nog geen aan dit account toevoegen. Log in met een e-mailadres en bevestig je plek opnieuw.",
         "unauthorized": "Je sessie is verlopen. Log opnieuw in om af te ronden.",
         "later": "Dit duurt langer dan normaal. Probeer het nu opnieuw, of kom later terug naar deze pagina."
-      }
+      },
+      "emailTaken": "Je plek is bewaard en de e-mails over het evenement komen op dit adres. Bij dit e-mailadres hoort al een Hypha-profiel met een andere inlogmethode, dus deze aanmelding is daar niet aan gekoppeld.",
+      "emailTakenOther": "Je plek is bewaard. Bij het e-mailadres van je account hoort al een Hypha-profiel met een andere inlogmethode, dus deze aanmelding is daar niet aan gekoppeld.",
+      "noEmail": "Je plek is bewaard. Wil je ook een Hypha-profiel, dan kun je dat in Hypha aanmaken."
     },
     "errors": {
       "required": "Vul dit in.",
@@ -7529,7 +7582,6 @@
       "event_not_found": "Dit evenement is niet meer beschikbaar.",
       "invalid_rsvp": "Sommige antwoorden konden niet worden opgeslagen. Controleer ze en verstuur het opnieuw.",
       "name_required": "Vul je voor- en achternaam in.",
-      "email_required": "Je account heeft geen e-mailadres dat we kunnen gebruiken, en we hebben er een nodig om je de e-mails over het evenement te sturen. Je kunt er nog geen aan dit account toevoegen. Log in met een e-mailadres om je nu in te schrijven. Dit kan een apart Hypha-account zijn. Je antwoorden zijn bewaard.",
       "account_lookup_failed": "We konden je account nu niet lezen. Je antwoorden zijn bewaard, verstuur ze zo opnieuw.",
       "unauthorized": "Je sessie is verlopen. Log opnieuw in. Je antwoorden zijn bewaard.",
       "rate_limited": "Te veel pogingen. Wacht {seconds} seconden en probeer het opnieuw. Je antwoorden zijn bewaard.",

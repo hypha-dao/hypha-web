@@ -7453,8 +7453,8 @@
     "member": "Already a Hypha member?",
     "signIn": "Sign in",
     "signInAgain": "Sign in again",
-    "signInOther": "Sign in another way",
     "signedInAs": "Signed in as {email}.",
+    "signedIn": "You are signed in.",
     "signOut": "Sign out",
     "submit": "Count me in",
     "saveChanges": "Save changes",
@@ -7478,6 +7478,14 @@
       "recording": "Send me the recording",
       "both": "Both"
     },
+    "emailChoice": {
+      "label": "Email for the event emails",
+      "useAccount": "Use my Hypha account email",
+      "signedOut": "We’ll use the email you sign in with.",
+      "linkHelp": "We’ll send a link to this address to confirm it.",
+      "noAccountEmail": "Your account has no email. Tell us where to send the event emails, and we’ll send a link there to confirm it.",
+      "invalid": "Please enter a valid email address."
+    },
     "consents": {
       "contact": "Hypha may email me about future events and news. I can unsubscribe at any time."
     },
@@ -7493,12 +7501,51 @@
       "noLink": "The link to join will appear here before the event.",
       "edit": "Change my answers"
     },
+    "savedEmail": {
+      "sentTo": "Event emails go to {email}.",
+      "change": "Change",
+      "title": "Where should we send the event emails?",
+      "help": "We’ll send a link to the address to confirm it. Until then you get no event emails.",
+      "expired": "The link we sent has expired. Enter the address again to get a new one. Until then you get no event emails.",
+      "recording": "You also need an email to get the recording.",
+      "send": "Send the link",
+      "waitingTitle": "Confirm your email",
+      "waiting": "We sent a link to {email}. Open it and press “Confirm” to start getting the event emails. If you can’t find it, check your spam folder.",
+      "waitingUnknown": "We sent a link to the address you gave. Open it and press “Confirm” to start getting the event emails. If you can’t find it, check your spam folder.",
+      "again": "Send it again",
+      "another": "Use another email",
+      "newLink": "Get a new link",
+      "useAccount": "Use my account email ({email})",
+      "errors": {
+        "invalid_email": "Please enter a valid email address.",
+        "email_link_too_soon": "Please wait a minute before asking for another link.",
+        "email_link_limit": "We cannot send more links for now. Try again tomorrow, or contact support.",
+        "email_link_max": "You have reached the limit of links for this registration. Please contact support.",
+        "email_link_not_sent": "We could not send the link. Please try again."
+      }
+    },
+    "confirmEmail": {
+      "title": "Confirm your email",
+      "loading": "Checking the link…",
+      "question": "Send the emails about “{title}” to {email}?",
+      "consent": "This also covers emails from Hypha about future events and news, as agreed on the form.",
+      "confirm": "Confirm",
+      "doneTitle": "Your email is confirmed",
+      "done": "The emails about “{title}” will go to {email}.",
+      "eventPage": "Go to the event page",
+      "expiredTitle": "This link has expired",
+      "expired": "Open the event page and ask for a new link.",
+      "invalidTitle": "This link does not work any more",
+      "invalid": "It may have been replaced by a newer one. You can ask for a new link on the event page.",
+      "failedTitle": "Something went wrong",
+      "failed": "Please open the link again in a moment."
+    },
     "time": {
       "event": "Event time: {date}"
     },
     "organiser": {
       "title": "Only organisers see this.",
-      "download": "Download RSVPs (CSV)",
+      "download": "Download registrations (CSV)",
       "downloading": "Preparing the file…",
       "failed": "The file could not be downloaded. Please try again."
     },
@@ -7515,7 +7562,12 @@
       "recordingOnly": "Want to join live after all? Get the link on the event page.",
       "page": "See the event page or change your answers",
       "questions": "Questions? Write to {email}",
-      "rights": "© Hypha. All rights reserved."
+      "rights": "© Hypha. All rights reserved.",
+      "linkSubject": "Confirm your email: {title}",
+      "linkIntro": "Someone, hopefully you, asked to get the emails about “{title}” at this address.",
+      "linkButton": "Confirm my email",
+      "linkCopy": "Or copy this link into your browser:",
+      "linkIgnore": "The link works for 3 days. If you did not ask for this, you can ignore this email."
     },
     "account": {
       "creating": "Finishing your account…",
@@ -7527,13 +7579,14 @@
       "readyHelp": "You can use it whenever you like.",
       "open": "Open Hypha",
       "errors": {
-        "email_taken": "There is already a Hypha account with this email. Sign in with the method you used the first time, then confirm your place again.",
         "wallet_mismatch": "This email belongs to a Hypha account with another wallet. Please contact support so we can fix it with you.",
         "wallet_taken": "This wallet already belongs to another Hypha account. Please contact support so we can fix it with you.",
-        "email_required": "Your account has no email address we can use, and your Hypha profile needs one. You cannot add one to this account yet. Sign in with an email address instead, then confirm your place again.",
         "unauthorized": "Your session has ended. Sign in again to finish.",
         "later": "This is taking longer than usual. Try again now, or come back to this page later."
-      }
+      },
+      "emailTaken": "Your place is saved and the event emails will come to this address. This email already has a Hypha profile made with another sign-in, so this registration isn’t linked to it.",
+      "emailTakenOther": "Your place is saved. Your account’s email already has a Hypha profile made with another sign-in, so this registration isn’t linked to it.",
+      "noEmail": "Your place is saved. If you would also like a Hypha profile, you can create one in Hypha."
     },
     "errors": {
       "required": "Please fill this in.",
@@ -7545,7 +7598,6 @@
       "event_not_found": "This event is no longer available.",
       "invalid_rsvp": "Some answers could not be saved. Please check them and send it again.",
       "name_required": "Please tell us your first and last name.",
-      "email_required": "Your account has no email address we can use, and we need one to send you the event emails. You cannot add one to this account yet. To register now, sign in with an email address instead. This may be a separate Hypha account. Your answers are kept.",
       "account_lookup_failed": "We could not read your account just now. Your answers are kept, please send them again in a moment.",
       "unauthorized": "Your session has ended. Sign in again. Your answers are kept.",
       "rate_limited": "Too many attempts. Please wait {seconds} seconds and try again. Your answers are kept.",
