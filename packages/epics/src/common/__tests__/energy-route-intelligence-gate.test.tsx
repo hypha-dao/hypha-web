@@ -186,9 +186,9 @@ const INTELLIGENCE_PATH = '/api/v1/people/me/intelligence';
 const SWR_CALLERS = [
   'packages/epics/src/people/components/mobile-tab-bar.tsx',
   'packages/epics/src/people/components/mobile-spaces-subnav.tsx',
-  // Spaces tab → last visited space (memberships for spacesTabHref).
+  // Sign-in landing → last space, else first membership (rootEntryPath).
   'packages/epics/src/people/components/button-profile.connected.tsx',
-  // Focus/Expanded layout switch → last visited space (same spacesTabHref).
+  // Focus/Expanded layout switch → last visited space (spacesTabHref).
   'packages/epics/src/common/layout-context-switch.tsx',
   // App root → last space, else first membership (membershipSlugs).
   'apps/web/src/app/(main)/[lang]/_components/root-entry-redirect.tsx',
@@ -222,6 +222,8 @@ const TEST_AND_DOCS_ALLOWLIST = [
   'packages/epics/src/common/__tests__/phone-layout-lock.test.tsx',
   'packages/epics/src/common/__tests__/ai-panel-header-next-image.test.ts',
   'packages/epics/src/people/components/__tests__/member-connections.test.ts',
+  // Mobile tab bar test mocks the hook; it does not fetch intelligence.
+  'packages/epics/src/people/components/__tests__/mobile-tab-bar.test.tsx',
   'apps/web/src/lib/white-label/__tests__/host-login.test.ts',
   'apps/web/src/lib/white-label/__tests__/host-mode.test.ts',
   // The host allowlist entry for Messages (a path rule, not a fetch).

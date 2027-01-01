@@ -184,7 +184,7 @@ export function LayoutContextSwitch() {
   const selectMode = (item: AppLayoutMode) => {
     writeAppLayoutMode(item);
     if (isPathIncludedInAppLayout(item, pathname)) return;
-    // Same destination as the Spaces app-menu item.
+    // Back to the space last open. The Spaces menu item opens the list.
     router.push(
       spacesTabHref({
         lang,

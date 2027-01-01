@@ -346,13 +346,14 @@ function lastSpaceScreenHref(lang: string, slug: string): string | null {
 }
 
 /**
- * Spaces tab target: the last real screen for the space on screen or last
- * opened (when still a membership); else that space's overview; else the
- * create/join list.
+ * Where the layout switch returns to: the last real screen for the space on
+ * screen or last opened (when still a membership); else that space's
+ * overview; else the create/join list. The nav Spaces item does not use this:
+ * it always opens `/{lang}/my-spaces`.
  *
  * Prefer a concrete tab over bare `/dho/{slug}` so Focus → Complete does not
  * prefetch the overview→energy redirect chain that was crashing the client
- * (React #318) when the Spaces tab remounted.
+ * (React #318).
  */
 export function spacesTabHref(input: {
   lang: string;

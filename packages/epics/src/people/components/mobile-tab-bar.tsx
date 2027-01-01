@@ -42,10 +42,7 @@ import {
   splitFocusMobileSections,
 } from '../../common/app-layout-mode';
 import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-from-pathname';
-import {
-  useAppLayoutMode,
-  useRecentSpaceSlug,
-} from '../../common/use-app-layout-mode';
+import { useAppLayoutMode } from '../../common/use-app-layout-mode';
 import {
   toScreenLinkPrefetch,
   useEnergyOverviewIdleGate,
@@ -81,7 +78,6 @@ import {
   shouldShowMessagesNav,
   shouldShowSpacesScreen,
 } from './app-nav-visibility';
-import { spacesTabHref } from '../../common/app-navigation-session';
 
 const NetworkQuickCreate = dynamic(
   () =>
@@ -190,15 +186,14 @@ export function MobileTabBar({
     setCreateOpen(false);
   }, [pathname]);
 
+  // Space tabs only on a space route. Everywhere else the member bar shows,
+  // never the tabs of a space opened earlier.
   const routeSpaceSlug = getDhoSpaceSlugFromPathname(pathname);
-  const recentSpaceSlug = useRecentSpaceSlug();
   const layoutMode = useAppLayoutMode();
-  const menuSlug =
-    layoutMode === 'focus'
-      ? routeSpaceSlug ?? recentSpaceSlug ?? undefined
-      : routeSpaceSlug;
-  const { space, isLoading: spaceLoading } = useSpaceBySlug(menuSlug ?? '');
-  const { data: spaceEnergy } = useSpaceEnergy(menuSlug);
+  const { space, isLoading: spaceLoading } = useSpaceBySlug(
+    routeSpaceSlug ?? '',
+  );
+  const { data: spaceEnergy } = useSpaceEnergy(routeSpaceSlug);
   const spaceMenu = useMemo((): Array<{
     key: string;
     href: string;
@@ -206,7 +201,7 @@ export function MobileTabBar({
     active: boolean;
     icon: ReactNode;
   }> => {
-    if (menuSlug) {
+    if (routeSpaceSlug) {
       const menuText: SpaceMenuLabelText = {
         overview: tCommon('overview'),
         agreements: tCommon('Agreements'),
@@ -229,7 +224,7 @@ export function MobileTabBar({
         spaceMenuLabel(key, menuText, space?.screenLayout, lang);
       return buildSpaceSectionNavItems({
         lang,
-        spaceSlug: menuSlug,
+        spaceSlug: routeSpaceSlug,
         pathname,
         pipelineEnabled: Boolean(space?.pipelineEnabled),
         taskBoardEnabled: Boolean(space?.taskBoardEnabled),
@@ -257,7 +252,7 @@ export function MobileTabBar({
     space?.taskBoardEnabled,
     space?.screenLayout,
     spaceEnergy?.enabled,
-    menuSlug,
+    routeSpaceSlug,
     spaceMemoryEnabled,
     t,
     tCoherence,
@@ -267,7 +262,7 @@ export function MobileTabBar({
   ]);
 
   const focusMenu =
-    layoutMode === 'focus' && space && menuSlug
+    layoutMode === 'focus' && space && routeSpaceSlug
       ? splitFocusMobileSections(spaceMenu)
       : null;
   const useFocusBar = Boolean(focusMenu && focusMenu.root.length > 0);
@@ -297,7 +292,11 @@ export function MobileTabBar({
   // does not flash in. With no space at all, fall back to today's bar.
   const showMemberTabs =
     !useFocusBar &&
-    !(layoutMode === 'focus' && Boolean(menuSlug) && (spaceLoading || space));
+    !(
+      layoutMode === 'focus' &&
+      Boolean(routeSpaceSlug) &&
+      (spaceLoading || space)
+    );
   const showNetworkTab = isAppMenuItemVisible(layoutMode, `/${lang}/network`);
   const showAppMenu = useFocusBar || showMemberTabs;
   const appTabCount = useFocusBar
@@ -310,14 +309,8 @@ export function MobileTabBar({
 
   const dashboardHref = `/${lang}/home`;
   const connectionsHref = `/${lang}/messages`;
-  const membershipSlugs = memberSpaces
-    .map((space) => space.slug?.trim())
-    .filter((slug): slug is string => Boolean(slug));
-  const spacesHref = spacesTabHref({
-    lang,
-    membershipSlugs,
-    currentSlug: getDhoSpaceSlugFromPathname(pathname),
-  });
+  // Spaces always opens the list, never a remembered space.
+  const spacesHref = `/${lang}/my-spaces`;
   const spacesLabel = singleSpace ? t('space') : t('mySpaces');
   const walletHref = `/${lang}/my-wallet`;
   const networkHref = `/${lang}/network`;
@@ -678,10 +671,7 @@ export function MobileTabBar({
                 href={spacesHref}
                 label={spacesLabel}
                 active={spacesActive}
-                // Bare space-root and overview hops can soft-navigate through
-                // an energy redirect. Prefetching that on Focus → Complete was
-                // crashing the messages screen (React #318).
-                prefetch={false}
+                prefetch={toScreenLinkPrefetch(prefetchNav)}
                 onClick={() => setCreateOpen(false)}
                 icon={<LayoutGrid className={iconClass} strokeWidth={1.25} />}
               />

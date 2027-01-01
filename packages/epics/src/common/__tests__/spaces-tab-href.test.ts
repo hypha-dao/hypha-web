@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   lastVisitedSpaceSlug,
@@ -31,7 +34,48 @@ function installLocalStorage() {
   });
 }
 
-describe('spacesTabHref', () => {
+function readSource(relativeToRepoRoot: string) {
+  const repoRoot = join(
+    dirname(fileURLToPath(import.meta.url)),
+    '../../../../..',
+  );
+  return readFileSync(join(repoRoot, relativeToRepoRoot), 'utf8');
+}
+
+describe('nav Spaces button', () => {
+  it('desktop nav always links to the My spaces list', () => {
+    const source = readSource(
+      'packages/epics/src/people/components/button-profile.connected.tsx',
+    );
+    expect(source).not.toContain('spacesTabHref');
+    expect(source).toContain('href: `/${langCode}/my-spaces`');
+  });
+
+  it('mobile tab always links to the My spaces list', () => {
+    const source = readSource(
+      'packages/epics/src/people/components/mobile-tab-bar.tsx',
+    );
+    expect(source).not.toContain('spacesTabHref');
+    expect(source).toContain('const spacesHref = `/${lang}/my-spaces`;');
+  });
+
+  it('stays active on the list and inside a space', () => {
+    const tabBar = readSource(
+      'packages/epics/src/people/components/mobile-tab-bar.tsx',
+    );
+    expect(tabBar).toContain(
+      "(segmentActive(pathname, 'my-spaces') || segmentActive(pathname, 'dho'))",
+    );
+  });
+
+  it('prefetches the My spaces list', () => {
+    const source = readSource('apps/web/src/components/prefetch-main-tabs.tsx');
+    expect(source).toContain("'my-spaces',");
+  });
+});
+
+// The Focus/Expanded layout switch still returns to the last space.
+describe('spacesTabHref (layout switch)', () => {
   beforeEach(installLocalStorage);
   afterEach(() => {
     window.sessionStorage.clear();
@@ -252,7 +296,7 @@ describe('rootEntryPath', () => {
     ).toBe('/en/dho/hypha/overview');
   });
 
-  it('opens a visited public space, and Spaces skips it for a membership', () => {
+  it('opens a visited public space, and the layout switch skips it for a membership', () => {
     window.localStorage.setItem(
       'hypha:recent-space-slugs',
       JSON.stringify(['public-space', 'hypha']),

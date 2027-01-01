@@ -40,9 +40,7 @@ import { useTheme } from 'next-themes';
 import {
   preferredSpaceSlug,
   rootEntryPath,
-  spacesTabHref,
 } from '../../common/app-navigation-session';
-import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-from-pathname';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import {
   isMessagesNavHref,
@@ -309,22 +307,10 @@ export const ConnectedButtonProfile = ({
       })
       .map((item) => {
         if (!isSpacesNavHref(item.href)) return item;
-        return {
-          ...item,
-          href: spacesTabHref({
-            lang: langCode,
-            membershipSlugs,
-            currentSlug: getDhoSpaceSlugFromPathname(pathname),
-          }),
-        };
+        // Spaces always opens the list, never a remembered space.
+        return { ...item, href: `/${langCode}/my-spaces` };
       });
-  }, [
-    langCode,
-    membershipSlugs,
-    navItems,
-    pathname,
-    person?.primaryOrientation,
-  ]);
+  }, [langCode, navItems, person?.primaryOrientation]);
 
   return (
     <ButtonProfile
