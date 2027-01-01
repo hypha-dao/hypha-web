@@ -14,7 +14,10 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import useSWR from 'swr';
-import { useAuthentication } from '@hypha-platform/authentication';
+import {
+  useAuthentication,
+  useIsSigningOut,
+} from '@hypha-platform/authentication';
 import {
   ClientEvent,
   Direction,
@@ -1475,10 +1478,16 @@ export { notifyConversationUnreadChanged };
  * signal / proposal / ecosystem channels that All messages would list.
  * Follows Matrix receipts live so the badge updates when a message arrives —
  * not only after opening Messages.
+ *
+ * The total is the signed-in member's. The chat session it is read from lives
+ * until the sign-in session has ended, a second or two after the member asked
+ * to sign out, so the total does not go by that session alone: it is zero from
+ * the moment a sign-out starts, and zero without the member's own token.
  */
 export function useMessagesScreenCount() {
   const { client } = useMatrix();
   const { jwt } = useJwt();
+  const signingOut = useIsSigningOut();
   const { data: inboxContext } = useSWR<InboxContext>(
     jwt ? ['/api/v1/people/me/message-inbox-context', jwt, 'nav-badge'] : null,
     async ([url, token]) => {
@@ -1525,11 +1534,12 @@ export function useMessagesScreenCount() {
     };
   }, [client, context]);
 
-  return count;
+  return signingOut || !jwt ? 0 : count;
 }
 
 export function useConversationUnreadCount() {
   const { client } = useMatrix();
+  const signingOut = useIsSigningOut();
   const [count, setCount] = useState(0);
 
   useEffect(() => {
@@ -1558,7 +1568,7 @@ export function useConversationUnreadCount() {
     };
   }, [client]);
 
-  return count;
+  return signingOut ? 0 : count;
 }
 
 function formatWhen(ts: number, locale: string, justNow: string) {

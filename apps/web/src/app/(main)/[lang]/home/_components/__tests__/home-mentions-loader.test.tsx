@@ -57,12 +57,13 @@ function ChattyBridge({ onChange }: BridgeProps) {
   return null;
 }
 
-const renders = { count: 0 };
+const renders = { count: 0, shown: [] as string[] };
 
 /** Home's shape: the mentions state, the reader, and a space tile's tooltip. */
 function Page({ enabled = true }: { enabled?: boolean }) {
   renders.count += 1;
   const { mentions, node } = useHomeMentions('en', enabled);
+  renders.shown.push(`${mentions.status}:${mentions.mentions.length}`);
   return (
     <TooltipProvider>
       <Tooltip>
@@ -83,6 +84,7 @@ describe('useHomeMentions', () => {
     bridge.render = null;
     bridge.props = [];
     renders.count = 0;
+    renders.shown = [];
   });
   afterEach(cleanup);
 
@@ -130,6 +132,30 @@ describe('useHomeMentions', () => {
     render(<Page enabled={false} />);
     expect(bridge.props).toEqual([]);
     expect(screen.getByTestId('status').textContent).toBe('loading');
+  });
+
+  // Home turns the reader off when a sign-out starts, and on again for the
+  // member who signs in next, and the page can stay mounted through both.
+  it('keeps nothing of what was read once the reader is off', () => {
+    // The member who leaves: a reader that reports one mention.
+    bridge.render = (props) => <ChattyBridge {...props} />;
+    const { rerender } = render(<Page />);
+    expect(screen.getByTestId('status').textContent).toBe('ready');
+    expect(screen.getByTestId('count').textContent).toBe('1');
+
+    // Every render from here on, the first one included: the mention is not
+    // shown for one more frame while the state is being reset.
+    renders.shown = [];
+    rerender(<Page enabled={false} />);
+    expect(renders.shown.length).toBeGreaterThan(0);
+    expect(new Set(renders.shown)).toEqual(new Set(['loading:0']));
+
+    // The next member: a reader that has not reported yet.
+    bridge.render = null;
+    renders.shown = [];
+    rerender(<Page enabled />);
+    expect(renders.shown.length).toBeGreaterThan(0);
+    expect(new Set(renders.shown)).toEqual(new Set(['loading:0']));
   });
 });
 

@@ -14,5 +14,9 @@ export function MessagesCountBridge({
   useEffect(() => {
     onCount(count);
   }, [count, onCount]);
+  // Whoever shows the count keeps the last one reported. When this reader is
+  // taken off the page (nobody is signed in), that must not be a count the
+  // next member to sign in would see.
+  useEffect(() => () => onCount(0), [onCount]);
   return null;
 }

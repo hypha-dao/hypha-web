@@ -1,6 +1,12 @@
 'use client';
 
-import { Component, type ReactNode, useCallback, useState } from 'react';
+import {
+  Component,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import type { HomeMentionsState } from '@hypha-platform/epics/home-mentions';
@@ -102,8 +108,14 @@ export function useHomeMentions(
       ),
     [],
   );
+  // What was read is the signed-in member's. With the reader off (a sign-out
+  // has started, or the Home of the member now signed in has not arrived) none
+  // of it is kept, so the next member's Home never starts from it.
+  useEffect(() => {
+    if (!enabled) setMentions(HOME_MENTIONS_LOADING);
+  }, [enabled]);
   return {
-    mentions,
+    mentions: enabled ? mentions : HOME_MENTIONS_LOADING,
     node: enabled ? (
       <HomeMentionsBoundary onFailure={fail}>
         <HomeMentionsBridge
