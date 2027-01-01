@@ -280,7 +280,6 @@ export function MatrixDiscussionThread({
     joinRoom,
     getRoomMessages,
     loadRoomHistory,
-    getRoomMembers,
     registerRoomListener,
     unregisterRoomListener,
     sendMessage: sendMatrixMessage,
@@ -368,8 +367,6 @@ export function MatrixDiscussionThread({
   chatRoomResolvedRef.current = chatRoomResolved;
   const storedRoomIdRef = React.useRef(initialChatRoomId?.trim() || null);
   storedRoomIdRef.current = initialChatRoomId?.trim() || null;
-  const getRoomMembersRef = React.useRef(getRoomMembers);
-  getRoomMembersRef.current = getRoomMembers;
   const registerRoomListenerRef = React.useRef(registerRoomListener);
   registerRoomListenerRef.current = registerRoomListener;
   const unregisterRoomListenerRef = React.useRef(unregisterRoomListener);
@@ -707,7 +704,6 @@ export function MatrixDiscussionThread({
             if (!message.redacted && isHyphaBotMatrixIdentity(message.sender)) {
               onAgentMessageRef.current?.();
             }
-            await getRoomMembersRef.current(canonicalId);
           },
           async (pinned: string[]) => {
             setMessages((prev) =>
@@ -747,7 +743,6 @@ export function MatrixDiscussionThread({
           setMessages((prev) => (prev.length > 0 ? prev : loaded));
         }
         hydratedRoomIdRef.current = canonicalId;
-        await getRoomMembersRef.current(canonicalId);
         if (canonicalId !== roomIdOrAlias) setRoomId(canonicalId);
       } catch (error) {
         console.warn(`[${logLabelRef.current}] join failed`, error);

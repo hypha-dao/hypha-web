@@ -264,6 +264,43 @@ describe('MatrixDiscussionThread mentions', () => {
   });
 });
 
+describe('MatrixDiscussionThread presence reads', () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  /**
+   * The thread shows no presence. Reading it costs one Matrix request per
+   * room member, so it must not happen on open or on each incoming message.
+   */
+  it("does not read every member's presence on open or on an incoming message", async () => {
+    render(thread());
+    await waitFor(() => {
+      expect(matrix.loadRoomHistory).toHaveBeenCalled();
+      expect(matrix.registerRoomListener).toHaveBeenCalled();
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(matrix.getRoomMembers).not.toHaveBeenCalled();
+
+    const onMessage = matrix.registerRoomListener.mock.calls[0]?.[1] as (
+      message: unknown,
+    ) => Promise<void>;
+    await act(async () => {
+      await onMessage({
+        id: '$incoming-987654321',
+        sender: '@me:example.org',
+        content: 'a new message',
+        msgtype: 'm.text',
+        timestamp: new Date('2026-01-01T00:01:00.000Z'),
+      });
+    });
+    expect(matrix.getRoomMembers).not.toHaveBeenCalled();
+  });
+});
+
 describe('MatrixDiscussionThread membership sync on mount', () => {
   afterEach(() => {
     cleanup();
