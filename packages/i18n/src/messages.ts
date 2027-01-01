@@ -1,5 +1,5 @@
 import type { Locale } from './routing';
-import { routing } from './routing';
+import { deepMerge, resolveLocale, type Messages } from './message-utils';
 import enMessages from './messages/en.json';
 import deMessages from './messages/de.json';
 import esMessages from './messages/es.json';
@@ -9,9 +9,8 @@ import mkMessages from './messages/mk.json';
 import nlMessages from './messages/nl.json';
 import noMessages from './messages/no.json';
 
-type Messages = Record<string, unknown>;
+export { resolveLocale };
 
-const FALLBACK_LOCALE: Locale = routing.defaultLocale;
 export const defaultMessages: Messages = enMessages as Messages;
 const localeMessagesMap: Record<Locale, Messages> = {
   en: enMessages as Messages,
@@ -23,15 +22,6 @@ const localeMessagesMap: Record<Locale, Messages> = {
   nl: nlMessages as Messages,
   no: noMessages as Messages,
 };
-
-export function resolveLocale(locale: string | null | undefined): Locale {
-  if (!locale) {
-    return FALLBACK_LOCALE;
-  }
-  return routing.locales.includes(locale as Locale)
-    ? (locale as Locale)
-    : FALLBACK_LOCALE;
-}
 
 export async function loadLocaleMessages(
   localeInput: string | null | undefined,
@@ -64,26 +54,6 @@ export function getLocaleMessagesSync(localeInput: string | null | undefined): {
     locale,
     messages: deepMerge(defaultMessages, localeMessagesMap[locale] ?? {}),
   };
-}
-
-function deepMerge(base: Messages, override: Messages): Messages {
-  const result: Messages = { ...base };
-
-  for (const [key, value] of Object.entries(override)) {
-    const baseValue = result[key];
-
-    if (isObject(baseValue) && isObject(value)) {
-      result[key] = deepMerge(baseValue, value);
-    } else {
-      result[key] = value;
-    }
-  }
-
-  return result;
-}
-
-function isObject(value: unknown): value is Messages {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
