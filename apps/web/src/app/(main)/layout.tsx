@@ -2,6 +2,7 @@ import { VercelToolbar } from '@vercel/toolbar/next';
 import { NextSSRPlugin } from '@uploadthing/react/next-ssr-plugin';
 import { extractRouterConfig } from 'uploadthing/server';
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 
 import { hyphaFontVariables } from '@web/lib/hypha-fonts';
@@ -141,6 +142,20 @@ export default async function RootLayout({
   let bootRootLabel = 'Opening Hypha';
   let bootSpaceLabelTemplate = 'Opening {name}';
 
+  // A `privy-` cookie is a session, also one the page itself cannot read.
+  // Without any, and with an empty browser store, the visitor is signed out
+  // before Privy has loaded (`useKnownSignedOut`). Any failure reads as "one
+  // may exist", which is the old behaviour: wait for Privy.
+  let noSessionCookie = false;
+  try {
+    const cookieStore = await cookies();
+    noSessionCookie = !cookieStore
+      .getAll()
+      .some((cookie) => cookie.name.toLowerCase().startsWith('privy-'));
+  } catch (error) {
+    console.error('[app/layout] Failed to read cookies', error);
+  }
+
   const [
     languageSelectResult,
     localeResult,
@@ -273,6 +288,7 @@ export default async function RootLayout({
         config={{
           appId: process.env.NEXT_PUBLIC_PRIVY_APP_ID!,
         }}
+        noSessionCookie={noSessionCookie}
       >
         <SwrProvider>
           <ThemeProvider
