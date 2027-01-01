@@ -144,6 +144,36 @@ export function readLastActiveSpaceSlug(): string | null {
   }
 }
 
+const RECENT_SPACE_OWNER_STORAGE_KEY = 'hypha:recent-space-owner';
+
+/** The owner while nobody is signed in: the visitor of this browser. */
+export const RECENT_SPACE_ANONYMOUS_OWNER = 'anonymous';
+
+/**
+ * Whose visit history is stored: a member's id, or
+ * {@link RECENT_SPACE_ANONYMOUS_OWNER}. Null for a history stored before
+ * owners were recorded.
+ */
+export function readRecentSpaceOwner(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return normalizeSlug(
+      window.localStorage.getItem(RECENT_SPACE_OWNER_STORAGE_KEY),
+    );
+  } catch {
+    return null;
+  }
+}
+
+export function writeRecentSpaceOwner(owner: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(RECENT_SPACE_OWNER_STORAGE_KEY, owner);
+  } catch {
+    // Ignore storage failures so navigation isn't blocked.
+  }
+}
+
 /** Drop visit history so a signed-out session cannot reopen a signed-in space. */
 export function clearRecentSpaceHistory(): void {
   writeLastActiveSpaceSlug(null);

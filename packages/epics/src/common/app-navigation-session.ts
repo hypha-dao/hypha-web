@@ -1,7 +1,10 @@
 import {
+  RECENT_SPACE_ANONYMOUS_OWNER,
   clearRecentSpaceHistory,
   readLastActiveSpaceSlug,
+  readRecentSpaceOwner,
   readRecentSpaceSlugs,
+  writeRecentSpaceOwner,
 } from './recent-space-history';
 
 export const APP_NAV_COUNT_KEY = 'appNavCount';
@@ -298,6 +301,31 @@ export function clearLastVisitedSpaceState(): void {
   } catch {
     // Ignore storage failures.
   }
+}
+
+/**
+ * Keeps the spaces a member visited (the shortcuts in the left menu, the last
+ * space to reopen) to that member. Call with who is signed in now, or null
+ * when nobody is, once that is known.
+ *
+ * The history is in this browser's storage and outlives a session, so it is
+ * stored with its owner. When the owner changes it is dropped: a member signs
+ * out, or another member signs in. A member who signs in keeps what the
+ * signed-out visitor of this browser opened before. Returns true when the
+ * history was dropped.
+ */
+export function reconcileRecentSpaceOwner(memberId: string | null): boolean {
+  const owner = readRecentSpaceOwner();
+  const next = memberId?.trim() || RECENT_SPACE_ANONYMOUS_OWNER;
+  if (owner === next) return false;
+  const ofAnotherMember =
+    owner !== null && owner !== RECENT_SPACE_ANONYMOUS_OWNER;
+  // Signed out now: whatever is stored may be a member's, so it goes. A
+  // history without an owner was stored before owners were recorded.
+  const drop = next === RECENT_SPACE_ANONYMOUS_OWNER || ofAnotherMember;
+  if (drop) clearLastVisitedSpaceState();
+  writeRecentSpaceOwner(next);
+  return drop;
 }
 
 /**
