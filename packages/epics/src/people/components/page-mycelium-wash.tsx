@@ -4,15 +4,17 @@ import { usePathname } from 'next/navigation';
 import { MemberHomeBanner } from './member-home-banner';
 import { getActiveTabFromPath } from '../../common/get-active-tab-from-path';
 import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-from-pathname';
-import { isMemberHomePath } from '../../common/use-is-space-context';
+import { isMemberHomeFeedPath } from '../../common/use-is-space-context';
 
 /**
- * Quiet mycelium field for Home and Space Overview only.
- * Messages, wallet, spaces list, network, and other space tabs use the normal
- * page background.
+ * Quiet mycelium field for the Home feed and Space Overview only.
+ * SEE ALL list pages, Messages, wallet, spaces list, network, and other space
+ * tabs use the normal page background.
  *
  * Sticky + h-0 host keeps the field fixed in the main column while page
- * content scrolls over it, flush under the sticky top menu.
+ * content scrolls over it, flush under the sticky top menu. The wash paints
+ * at z-0 under page content; the site footer must stay at z-[1] (or higher)
+ * so short Home pages do not hide "Powered by Hypha" under the field.
  *
  * To revert: remove `<TopLevelPageMyceliumWash />` from the main layout
  * (and this file).
@@ -27,7 +29,9 @@ export function isSpaceOverviewMyceliumPath(
 export function isTopLevelMyceliumPath(
   pathname: string | null | undefined,
 ): boolean {
-  return isMemberHomePath(pathname) || isSpaceOverviewMyceliumPath(pathname);
+  return (
+    isMemberHomeFeedPath(pathname) || isSpaceOverviewMyceliumPath(pathname)
+  );
 }
 
 /** Layout-mounted wash — path-gated to Home and Space Overview. */

@@ -1887,7 +1887,7 @@ export function MemberHomeChat({
     isHomeDropLineMessage(message, droppedLine.current);
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">
       <HomeSendMotion />
       <div
         ref={scroller}
@@ -2283,7 +2283,13 @@ export function MemberHomeChat({
       </div>
 
       <div
-        className={cn(HOME_CHAT_COLUMN, HOME_CHAT_INSET, 'shrink-0 pt-2 pb-3')}
+        className={cn(
+          HOME_CHAT_COLUMN,
+          HOME_CHAT_INSET,
+          // Opaque + stacked above the scroller so chips never paint over the
+          // last AI lines (same pattern as the AI side-panel footer).
+          'relative z-20 shrink-0 bg-page-background pt-2 pb-3',
+        )}
       >
         {dialogue && micNeedsGrant ? (
           <button

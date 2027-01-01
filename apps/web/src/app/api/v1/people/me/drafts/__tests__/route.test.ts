@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@hypha-platform/core/server', () => ({
+  MY_DRAFTS_SPACES_MAX: 200,
   listMyDrafts: mocks.listMyDrafts,
   resolvePersonFromAuthToken: mocks.resolvePersonFromAuthToken,
   connectionFor: mocks.connectionFor,
@@ -94,6 +95,42 @@ describe('GET /api/v1/people/me/drafts', () => {
       { personId: 7, lang: undefined, limit: undefined },
       expect.anything(),
     );
+  });
+
+  it('passes the chosen spaces on, each once, and the person still comes from the token', async () => {
+    await GET(
+      request(
+        '?space=vault-test&space=%20sandbox%20&space=vault-test&space=&personId=2',
+      ),
+    );
+    expect(mocks.listMyDrafts).toHaveBeenLastCalledWith(
+      {
+        personId: 7,
+        lang: undefined,
+        limit: undefined,
+        spaceSlugs: ['vault-test', 'sandbox'],
+      },
+      expect.anything(),
+    );
+  });
+
+  it('lists every space when no space is named, or only blank ones', async () => {
+    await GET(request());
+    expect(mocks.listMyDrafts.mock.lastCall?.[0].spaceSlugs).toBeUndefined();
+    await GET(request('?space=&space=%20'));
+    expect(mocks.listMyDrafts.mock.lastCall?.[0].spaceSlugs).toBeUndefined();
+  });
+
+  it('refuses more spaces than a person picks, and lists nothing', async () => {
+    const query = Array.from({ length: 201 }, (_, index) => `space=s-${index}`);
+    const response = await GET(request(`?${query.join('&')}`));
+    expect(response.status).toBe(400);
+    expect(mocks.listMyDrafts).not.toHaveBeenCalled();
+    expect(mocks.resolvePersonFromAuthToken).not.toHaveBeenCalled();
+
+    const atCap = await GET(request(`?${query.slice(0, 200).join('&')}`));
+    expect(atCap.status).toBe(200);
+    expect(mocks.listMyDrafts.mock.lastCall?.[0].spaceSlugs).toHaveLength(200);
   });
 
   it('answers 500 without detail when the list fails', async () => {

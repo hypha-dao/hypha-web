@@ -59,6 +59,7 @@ export const EMPTY_INBOX: MessageInboxContext = {
   quests: [],
   pipelines: [],
   roomLogos: {},
+  roomSpaces: {},
 };
 
 /** Quiet space / public / ecosystem rooms stay off the Messages list after this. */

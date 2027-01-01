@@ -56,7 +56,7 @@ export const spaceQuests = pgTable(
     id: serial('id').primaryKey(),
     /**
      * Permanent id, shared with the draft the quest was made from. Never changed. No default here:
-     * every insert sends it. The database keeps one (0150) for the previous version of the app.
+     * every insert sends it. The database keeps one (0152) for the previous version of the app.
      */
     uid: text('uid').notNull(),
     spaceId: integer('space_id')

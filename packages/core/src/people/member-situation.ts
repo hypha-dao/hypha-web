@@ -6,13 +6,16 @@ export const HOME_FOCUS_LIMIT = 8;
 
 const NEW_SIGNAL_MS = 14 * 24 * 60 * 60 * 1000;
 
-const CLOSED = new Set([
+/** Progress statuses of a signal that no longer waits on anyone. */
+export const MEMBER_HOME_CLOSED_SIGNAL_STATUSES = [
   'done',
   'cancelled',
   'complete',
   'completed',
   'archived',
-]);
+] as const;
+
+const CLOSED = new Set<string>(MEMBER_HOME_CLOSED_SIGNAL_STATUSES);
 
 /** Done / cancelled / complete — no longer waiting on anyone. */
 export function memberHomeSignalProgressIsClosed(

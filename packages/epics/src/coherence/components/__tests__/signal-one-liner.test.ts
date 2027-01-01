@@ -23,4 +23,25 @@ describe('signalOneLiner', () => {
       'Keep the orchard path open.',
     );
   });
+
+  it('unescapes TipTap markdown so mention labels keep @ without a backslash', () => {
+    expect(
+      signalOneLiner(
+        'Ping \\[@Bart Elbertse](/profile/bart-elbertse) about the orchard.',
+      ),
+    ).toBe('Ping @Bart Elbertse about the orchard.');
+    expect(signalOneLiner('[@Ada Lovelace](/profile/ada) left a note.')).toBe(
+      '@Ada Lovelace left a note.',
+    );
+  });
+
+  it('renders DB TipTap @\\~Name mentions as @Name without a leftover backslash', () => {
+    // Exact shape stored on coherences.description for SEEDS Migration…
+    expect(
+      signalOneLiner(
+        '@\\~Bart Elbertse @\\~Roderick des Tombe @\\~Sydney Harvey Griffith @\\~Steph',
+      ),
+    ).toBe('@Bart Elbertse @Roderick des Tombe @Sydney Harvey Griffith @Steph');
+    expect(signalOneLiner('@\\~Bart Elbertse')).toBe('@Bart Elbertse');
+  });
 });

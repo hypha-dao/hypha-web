@@ -1,5 +1,7 @@
 /**
- * Recompute `coherences.messages` from each signal room's Matrix timeline.
+ * Recompute `coherences.messages` and `coherences.last_comment_at` from each
+ * signal room's Matrix timeline. The second is what Home's "Latest activity"
+ * order reads; it needs migration 0151.
  *
  * Uses the same human-bubble predicate as the chat. Bot posts, the seeded
  * description (when the bot sent it), and notices are not comments. A person's
@@ -7,7 +9,7 @@
  *
  * Dry run unless `--execute` is passed. This is not part of `migrate` and it
  * is not run by the app. Do not pass `--execute` against production unless
- * you intend to rewrite stored comment counts.
+ * you intend to rewrite stored comment counts and last comment times.
  *
  *   pnpm exec tsx packages/core/scripts/backfill-signal-discussion-counts.ts
  *   pnpm exec tsx packages/core/scripts/backfill-signal-discussion-counts.ts --execute
@@ -109,6 +111,7 @@ async function main(): Promise<void> {
       slug: coherences.slug,
       roomId: coherences.roomId,
       messages: coherences.messages,
+      lastCommentAt: coherences.lastCommentAt,
     })
     .from(coherences)
     .where(
@@ -146,19 +149,30 @@ async function main(): Promise<void> {
         isBot: (sender) => isHyphaBotMatrixIdentity(sender),
       });
       const stored = row.messages ?? 0;
-      if (stored === summary.comments) {
+      const lastCommentAt =
+        summary.lastReplyAt != null && summary.lastReplyAt > 0
+          ? new Date(summary.lastReplyAt)
+          : null;
+      const storedLast = row.lastCommentAt?.getTime() ?? null;
+      if (
+        stored === summary.comments &&
+        storedLast === (lastCommentAt?.getTime() ?? null)
+      ) {
         unchanged += 1;
         continue;
       }
       console.log(
         `${execute ? 'update' : 'would update'} ${slug}: ${stored} -> ${
           summary.comments
+        }, last comment ${row.lastCommentAt?.toISOString() ?? 'none'} -> ${
+          lastCommentAt?.toISOString() ?? 'none'
         }`,
       );
       if (execute) {
+        // `updated_at` is left alone: a comment is not a change to the signal.
         await db
           .update(coherences)
-          .set({ messages: summary.comments })
+          .set({ messages: summary.comments, lastCommentAt })
           .where(eq(coherences.slug, slug));
         updated += 1;
       }

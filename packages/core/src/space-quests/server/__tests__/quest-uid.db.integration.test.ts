@@ -17,7 +17,7 @@ const SLUG = `${PREFIX}-space`;
 const UID_FORMAT = /^quest_[0-7][0-9a-hjkmnp-tv-z]{25}$/;
 const MIGRATION = resolve(
   __dirname,
-  '../../../../../storage-postgres/migrations/0150_quest_uid.sql',
+  '../../../../../storage-postgres/migrations/0152_quest_uid.sql',
 );
 
 describe.skipIf(!HAS_DB)('permanent quest id (database)', () => {

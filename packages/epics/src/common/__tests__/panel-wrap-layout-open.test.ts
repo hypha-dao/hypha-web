@@ -84,6 +84,25 @@ describe('right-docked sidebar gap order', () => {
   });
 });
 
+describe('documentElement panel attrs across compact resize', () => {
+  it('does not clear data-app-left-rail when compact mode flips', () => {
+    // Compact-mode cleanup used to remove LEFT_RAIL_ATTR; after phone→desktop
+    // resize the set-effect did not re-run, so Home kept a stray Sparkles rail.
+    const compactCleanup = source.match(
+      /root\.setAttribute\(\s*PANEL_COMPACT_ATTR[\s\S]*?return \(\) => \{([\s\S]*?)\n {4}\};\n {2}\}, \[isCompactPanels/,
+    )?.[1];
+    expect(compactCleanup).toBeTruthy();
+    expect(compactCleanup).toContain('PANEL_COMPACT_ATTR');
+    expect(compactCleanup).toContain('data-mutually-exclusive-panels');
+    expect(compactCleanup).not.toContain('LEFT_RAIL_ATTR');
+    expect(compactCleanup).not.toContain('PANEL_OPEN_ATTR');
+    expect(compactCleanup).not.toContain('LEFT_PANEL_EXPANDED_ATTR');
+    expect(source).toMatch(
+      /root\.setAttribute\(LEFT_RAIL_ATTR, effectiveLeft \? 'true' : 'false'\);\s*return \(\) => \{[\s\S]*?LEFT_RAIL_ATTR/,
+    );
+  });
+});
+
 describe('chat panel open from Messages', () => {
   it('sets the right panel open instead of toggling it', () => {
     const body = rightPanelSidebarOnOpenChangeBody();

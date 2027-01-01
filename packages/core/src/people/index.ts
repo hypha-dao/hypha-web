@@ -6,6 +6,7 @@ export * from './member-intelligence-guidance';
 export * from './ai-specialist-routing';
 export * from './member-home-thread';
 export * from './member-home-activation';
+export * from './home-layout';
 export * from './validation';
 export * from './client/hooks';
 export * from './client';

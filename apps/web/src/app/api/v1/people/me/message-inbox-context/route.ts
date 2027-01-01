@@ -2,12 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import {
   getMessageInboxContext,
+  matrixEnvironmentFallbackOrder,
+  memberReadCtx,
+  requestMatrixEnvironment,
   resolveMemberCaller,
+  roomSpaceAccessFor,
 } from '@hypha-platform/core/server';
 
 export const dynamic = 'force-dynamic';
 
-async function readJoinedRoomIds(request: NextRequest): Promise<string[]> {
+/** The rooms to name. They come from the browser, so they prove nothing. */
+async function readRooms(request: NextRequest): Promise<string[]> {
   if (request.method === 'POST') {
     const body = (await request.json().catch(() => null)) as {
       rooms?: unknown;
@@ -37,7 +42,17 @@ async function inboxContext(request: NextRequest) {
       {
         memberId: caller.person.id,
         walletAddress: caller.person.address,
-        joinedRoomIds: await readJoinedRoomIds(request),
+        joinedRoomIds: await readRooms(request),
+        // Outside the member's own spaces, a label, a space name or a mark is
+        // returned only for someone proven to be allowed it: someone who may
+        // see the space, or someone their own chat session says is in the
+        // room. Always brought; read only when membership leaves something
+        // unproven.
+        roomSpaceAccess: roomSpaceAccessFor(memberReadCtx(caller.person), {
+          environments: matrixEnvironmentFallbackOrder(
+            requestMatrixEnvironment(request.url),
+          ),
+        }),
       },
       { db: caller.db },
     );

@@ -11,8 +11,12 @@ import {
 } from '../app-navigation-session';
 import {
   readLastActiveSpaceSlug,
+  setRecentSpaceOwner,
   syncRecentSpacesForActiveSlug,
 } from '../recent-space-history';
+
+/** The signed-in member. The visit history is theirs, stored under their id. */
+const MEMBER = 'did:privy:member';
 
 function installLocalStorage() {
   const store = new Map<string, string>();
@@ -32,6 +36,7 @@ function installLocalStorage() {
     configurable: true,
     value: localStorage,
   });
+  setRecentSpaceOwner(MEMBER);
 }
 
 function readSource(relativeToRepoRoot: string) {
@@ -121,7 +126,10 @@ describe('spacesTabHref (layout switch)', () => {
   });
 
   it('prefers the space last opened over the first membership', () => {
-    window.localStorage.setItem('hypha:last-active-space-slug', 'alpha');
+    window.localStorage.setItem(
+      `hypha:last-active-space-slug:${MEMBER}`,
+      'alpha',
+    );
     expect(
       spacesTabHref({
         lang: 'en',
@@ -131,7 +139,10 @@ describe('spacesTabHref (layout switch)', () => {
   });
 
   it('the space on screen wins over a stored one', () => {
-    window.localStorage.setItem('hypha:last-active-space-slug', 'alpha');
+    window.localStorage.setItem(
+      `hypha:last-active-space-slug:${MEMBER}`,
+      'alpha',
+    );
     expect(
       spacesTabHref({
         lang: 'en',
@@ -266,12 +277,18 @@ describe('rootEntryPath', () => {
   });
 
   it('ignores a stored slug that is not a space id', () => {
-    window.localStorage.setItem('hypha:last-active-space-slug', '../network');
+    window.localStorage.setItem(
+      `hypha:last-active-space-slug:${MEMBER}`,
+      '../network',
+    );
     expect(rootEntryPath('en')).toBe('/en/network');
   });
 
   it('accepts slugs that space creation allows, including double hyphens', () => {
-    window.localStorage.setItem('hypha:last-active-space-slug', 'alpha--beta');
+    window.localStorage.setItem(
+      `hypha:last-active-space-slug:${MEMBER}`,
+      'alpha--beta',
+    );
     expect(rootEntryPath('en')).toBe('/en/dho/alpha--beta/overview');
     expect(
       spacesTabHref({
@@ -284,7 +301,7 @@ describe('rootEntryPath', () => {
 
   it('uses the visit history when the last-opened mark was cleared', () => {
     window.localStorage.setItem(
-      'hypha:recent-space-slugs',
+      `hypha:recent-space-slugs:${MEMBER}`,
       JSON.stringify(['hypha', 'alpha']),
     );
     expect(rootEntryPath('en')).toBe('/en/dho/hypha/overview');
@@ -298,7 +315,7 @@ describe('rootEntryPath', () => {
 
   it('opens a visited public space, and the layout switch skips it for a membership', () => {
     window.localStorage.setItem(
-      'hypha:recent-space-slugs',
+      `hypha:recent-space-slugs:${MEMBER}`,
       JSON.stringify(['public-space', 'hypha']),
     );
     expect(rootEntryPath('en')).toBe('/en/dho/public-space/overview');

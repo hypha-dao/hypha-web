@@ -10,6 +10,7 @@ import {
   type MessageInboxContext,
 } from '../../data-access/message-inbox';
 import { findBoundRoomIds } from '../../data-access/signal-discussions';
+import { roomSpaceAccessFor } from '../../access/room-space-access';
 import type { ReadCtx } from '../../data-access/types';
 import { GROUP_ROOM_ARCHIVED_STATE } from '../../matrix/group-room';
 import {
@@ -248,6 +249,8 @@ export async function readInboxRooms(
           walletAddress: caller.address,
           joinedRoomIds,
           strictMemberSpaces: true,
+          // `joined` is what the person's own session just answered.
+          roomSpaceAccess: roomSpaceAccessFor(ctx, { joinedRooms: joined }),
         })
       : Promise.resolve(EMPTY_INBOX);
 

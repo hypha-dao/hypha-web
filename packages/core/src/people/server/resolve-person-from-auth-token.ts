@@ -1,8 +1,9 @@
-import { db } from '@hypha-platform/storage-postgres';
+import { db, HYPHA_CHANNEL_ID } from '@hypha-platform/storage-postgres';
 
 import { verifyPrivyAuthToken } from '../../common/server/verify-privy-auth-token';
 import { getDb } from '../../common/server/get-db';
 import type { DatabaseInstance } from '../../common/server/types';
+import type { ReadCtx } from '../../data-access/types';
 import type { Person } from '../types';
 import { findPersonBySub, findSelf } from './queries';
 
@@ -81,4 +82,22 @@ export async function resolveMemberCaller(
     );
     return null;
   }
+}
+
+/**
+ * The signed-in member of Hypha's own app as the caller of an access check:
+ * themselves, with no connected app in between, in Hypha's own channel (the
+ * database `resolveMemberCaller` read their row from).
+ */
+export function memberReadCtx(person: Person): ReadCtx {
+  const address = person.address?.trim();
+  return {
+    channelId: HYPHA_CHANNEL_ID,
+    actor: {
+      kind: 'user',
+      person,
+      address: address ? (address as `0x${string}`) : null,
+      channelId: HYPHA_CHANNEL_ID,
+    },
+  };
 }
