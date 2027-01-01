@@ -1542,6 +1542,48 @@ describe('where the event emails go', () => {
     ).toBeTruthy();
   });
 
+  it('looks again after a save that the guest came back during', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(ok(waiting()));
+    await show();
+    let answer = (_value: unknown) => {};
+    api.setEmail.mockReturnValue(new Promise((done) => (answer = done)));
+    await press(/^Use my account email/);
+    const before = api.me.mock.calls.length;
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(api.me).toHaveBeenCalledTimes(before);
+    api.me.mockResolvedValue(
+      ok(saved({}, { email: OTHER, emailStatus: 'confirmed' })),
+    );
+    // Read before the link was used.
+    await act(async () => answer(ok(waiting())));
+    expect(api.me).toHaveBeenCalledTimes(before + 1);
+    expect(
+      screen.getByText(/Event emails go to other@example\.com/),
+    ).toBeTruthy();
+  });
+
+  it('drops the problem with a link once the address is confirmed', async () => {
+    signedIn('guest@example.com');
+    api.me.mockResolvedValue(ok(waiting()));
+    await show();
+    api.setEmail.mockResolvedValue(no('email_link_too_soon'));
+    await press(/^Use my account email/);
+    expect(screen.getByRole('alert').textContent).toMatch(/wait a minute/);
+    api.me.mockResolvedValue(
+      ok(saved({}, { email: OTHER, emailStatus: 'confirmed' })),
+    );
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(
+      screen.getByText(/Event emails go to other@example\.com/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('is not touched by an edit of the answers', async () => {
     signedIn('guest@example.com');
     api.me.mockResolvedValue(

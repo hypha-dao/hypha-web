@@ -310,26 +310,32 @@ export async function leaveEmail(
     .where(eq(t.emailLinkNonce, nonce));
 }
 
-/** A link that could not be sent does not count, and what was there before it works again. */
+/**
+ * A link that could not be sent does not count, also when the guest chose another address meanwhile.
+ * What was there before it works again only while nothing else replaced it.
+ */
 export async function undoEmailLink(
   {
     nonce,
     before,
-  }: {
+    ...own
+  }: Own & {
     nonce: string;
     before: ReplacedLink;
   },
   { db }: DbConfig,
 ): Promise<void> {
   const t = rsvpRegistrations;
+  const waiting = sql`${t.emailLinkNonce} IS NOT DISTINCT FROM ${nonce}`;
+  const sentAt = before.emailLinkSentAt?.toISOString() ?? null;
   await db
     .update(t)
     .set({
-      emailLinkNonce: before.emailLinkNonce,
-      emailLinkSentAt: before.emailLinkSentAt,
+      emailLinkNonce: sql`CASE WHEN ${waiting} THEN ${before.emailLinkNonce}::text ELSE ${t.emailLinkNonce} END`,
+      emailLinkSentAt: sql`CASE WHEN ${waiting} THEN ${sentAt}::timestamptz ELSE ${t.emailLinkSentAt} END`,
       emailLinkCount: sql`${t.emailLinkCount} - 1`,
     })
-    .where(eq(t.emailLinkNonce, nonce));
+    .where(ownRow(own));
 }
 
 /** Save the address its owner confirmed. False when the link is not the waiting one any more. */

@@ -923,6 +923,39 @@ describe.skipIf(!TEST_DB_URL)('webinar RSVP (database)', () => {
       expect((await mine('guest')).registration?.emailStatus).toBe('account');
     });
 
+    it('does not count a failed link when another address is chosen while it is being sent', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await save('guest');
+      await choose('guest', { email: OTHER });
+      await aMinuteLater();
+      const [before] = await rowsOf('guest');
+      expect(
+        await setMyRsvpEmail(
+          {
+            eventSlug: 'episode',
+            sub: 'rsvp-test-guest',
+            body: { email: 'third@example.test' },
+          },
+          {
+            takeSlot: async () => true,
+            send: async () => {
+              await choose('guest', { use: 'account' });
+              throw new Error('refused');
+            },
+          },
+          ctx,
+        ),
+      ).toEqual({ ok: false, error: 'email_link_not_sent' });
+      log.mockRestore();
+      const [after] = await rowsOf('guest');
+      expect(before.email_link_count).toBe(1);
+      expect(after.email_link_count).toBe(1);
+      // The choice made meanwhile stays, and the link before it stays stopped.
+      expect(after.email_link_nonce).toBeNull();
+      expect((await open(links[0]!.token)).ok).toBe(false);
+      expect((await mine('guest')).registration?.emailStatus).toBe('account');
+    });
+
     it('does not send to the account’s last address once it has a new one', async () => {
       await save('guest');
       const read = await findRsvpRegistration(

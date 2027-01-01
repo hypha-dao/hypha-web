@@ -305,6 +305,38 @@ export function useRsvp({
   /** Goes up with each save and each look, so that an older answer can be told apart. */
   const latest = useRef(0);
 
+  /** An answer to a change, without losing a profile that was ready meanwhile. */
+  const applyChange = useCallback(
+    (value: MyRsvp) =>
+      setMe((last) => ({
+        ...value,
+        hasProfile: value.hasProfile || Boolean(last?.hasProfile),
+        inviteCode: value.inviteCode ?? last?.inviteCode ?? null,
+      })),
+    [],
+  );
+
+  /** The guest came back during a save: look once it is done. */
+  const lookAfter = useRef(false);
+
+  /** What the link, opened in another tab, did. */
+  const look = useCallback(async () => {
+    if (running.current) {
+      lookAfter.current = true;
+      return;
+    }
+    const { api: calls } = now.current;
+    const started = (latest.current += 1);
+    const mine = await calls.me();
+    // A save or another look since then knows better than this answer.
+    if (now.current.api !== calls || latest.current !== started || !mine.ok)
+      return;
+    applyChange(mine.value);
+    // What went wrong with a link does not matter once the address is confirmed.
+    if (mine.value.registration?.emailStatus === 'confirmed')
+      setEmailProblem(null);
+  }, [applyChange]);
+
   /** One save at a time. `left` tells whether the page or the account it started with is gone. */
   const saving = useCallback(
     async (run: (left: () => boolean) => Promise<void>) => {
@@ -323,22 +355,15 @@ export function useRsvp({
         running.current = false;
         if (!signal.aborted) {
           setBusy(null);
-          if (left() && now.current.auth.accountId) void checkRef.current();
+          const again = lookAfter.current;
+          lookAfter.current = false;
+          if (left()) {
+            if (now.current.auth.accountId) void checkRef.current();
+          } else if (again) void look();
         }
       }
     },
-    [],
-  );
-
-  /** An answer to a change, without losing a profile that was ready meanwhile. */
-  const applyChange = useCallback(
-    (value: MyRsvp) =>
-      setMe((last) => ({
-        ...value,
-        hasProfile: value.hasProfile || Boolean(last?.hasProfile),
-        inviteCode: value.inviteCode ?? last?.inviteCode ?? null,
-      })),
-    [],
+    [look],
   );
 
   const sendEmailChoice = useCallback(
@@ -471,18 +496,12 @@ export function useRsvp({
   const waiting = me?.registration?.emailStatus === 'waiting';
   useEffect(() => {
     if (!waiting) return;
-    const look = async () => {
-      if (document.visibilityState !== 'visible' || running.current) return;
-      const { api: calls } = now.current;
-      const started = (latest.current += 1);
-      const mine = await calls.me();
-      // A save or another look since then knows better than this answer.
-      if (now.current.api === calls && latest.current === started && mine.ok)
-        applyChange(mine.value);
+    const back = () => {
+      if (document.visibilityState === 'visible') void look();
     };
-    document.addEventListener('visibilitychange', look);
-    return () => document.removeEventListener('visibilitychange', look);
-  }, [applyChange, waiting]);
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [look, waiting]);
 
   // A reload starts here: what the guest had typed, and where they came from.
   useEffect(() => {

@@ -132,7 +132,7 @@ export async function setMyRsvpEmail(
       'rsvp: could not send a confirmation link:',
       error instanceof Error ? error.name : 'unknown error',
     );
-    await undoEmailLink({ nonce, before }, { db });
+    await undoEmailLink({ ...own, nonce, before }, { db });
     return fail('email_link_not_sent');
   }
   await leaveEmail({ nonce }, { db });
