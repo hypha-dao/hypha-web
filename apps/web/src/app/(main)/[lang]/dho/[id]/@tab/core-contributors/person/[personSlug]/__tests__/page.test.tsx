@@ -9,6 +9,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * by that component's own tests).
  */
 
+vi.mock('@web/lib/space-shell', () => ({
+  getSpaceShellWeb3Id: async () => 1,
+}));
+
 vi.mock('@hypha-platform/epics', () => ({
   SpaceTabAccessWrapper: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>

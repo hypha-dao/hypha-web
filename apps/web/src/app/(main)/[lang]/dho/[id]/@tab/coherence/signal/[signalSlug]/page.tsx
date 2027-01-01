@@ -48,7 +48,10 @@ export default async function SignalDetailPage(props: PageProps) {
   }
 
   return (
-    <SpaceTabAccessWrapper spaceSlug={id}>
+    <SpaceTabAccessWrapper
+      spaceId={space.web3SpaceId ?? undefined}
+      spaceSlug={id}
+    >
       <div className="flex flex-col gap-4 py-4">
         <SignalPage
           lang={lang}

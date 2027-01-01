@@ -5,6 +5,7 @@ import {
   questDetailSearchTargetsParticipantTab,
 } from '@hypha-platform/epics';
 import { Locale } from '@hypha-platform/i18n';
+import { getSpaceShellWeb3Id } from '@web/lib/space-shell';
 import { redirect } from 'next/navigation';
 
 type PageProps = {
@@ -20,7 +21,10 @@ export default async function QuestOverviewPage(props: PageProps) {
   }
 
   return (
-    <SpaceTabAccessWrapper spaceSlug={id}>
+    <SpaceTabAccessWrapper
+      spaceId={await getSpaceShellWeb3Id(id)}
+      spaceSlug={id}
+    >
       <div className="w-full min-w-0 py-4">
         <SpaceQuestDetail
           spaceSlug={id}

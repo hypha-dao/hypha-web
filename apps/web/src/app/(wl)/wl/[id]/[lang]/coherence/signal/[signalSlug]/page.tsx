@@ -36,7 +36,10 @@ export default async function WhiteLabelSignalPage(props: PageProps) {
   if (!signalBelongsToSpace(signal, space)) notFound();
 
   return (
-    <SpaceTabAccessWrapper spaceSlug={slug}>
+    <SpaceTabAccessWrapper
+      spaceId={space.web3SpaceId ?? undefined}
+      spaceSlug={slug}
+    >
       <div className="flex flex-col gap-4 py-4">
         <SignalPage
           readOnly
