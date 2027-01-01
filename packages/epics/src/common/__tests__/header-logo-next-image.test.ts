@@ -26,7 +26,10 @@ describe('ConnectedMenuTop space logo', () => {
       ),
       'utf8',
     );
-    expect(source).toContain('toNextImageOptimizerSrc');
+    // `spaceBannerImageSrc` is the optimizer URL of the hero photo; its value
+    // and the rendered `src` are checked in
+    // spaces/utils/__tests__/space-banner-image.test.tsx.
+    expect(source).toContain('const imageSrc = spaceBannerImageSrc(src)');
     expect(source).toContain('src={imageSrc}');
     expect(source).toContain('unoptimized');
     expect(source).not.toMatch(/src=\{src\}/);
