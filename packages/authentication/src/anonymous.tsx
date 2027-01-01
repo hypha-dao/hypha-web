@@ -43,6 +43,7 @@ export function useAnonymousAuthentication() {
       getAccessToken: noToken,
       exportWallet: asyncNoop,
       isModalOpen: false,
+      isLoginSettling: false,
     }),
     [isLoggingIn],
   );

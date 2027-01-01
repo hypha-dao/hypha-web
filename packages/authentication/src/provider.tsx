@@ -6,6 +6,7 @@ import { SmartWalletsProvider } from '@privy-io/react-auth/smart-wallets';
 import React from 'react';
 import { base } from '@wagmi/core/chains';
 import { EvmProvider } from '@hypha-platform/evm';
+import { LoginSettleProvider } from './login-settle';
 
 export type PrivyAuthProviderConfig = {
   appId: string;
@@ -32,9 +33,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
       appId={providerProps.config.appId}
       clientId={providerProps.config.clientId}
     >
-      <SmartWalletsProvider>
-        <EvmProvider>{children}</EvmProvider>
-      </SmartWalletsProvider>
+      <LoginSettleProvider>
+        <SmartWalletsProvider>
+          <EvmProvider>{children}</EvmProvider>
+        </SmartWalletsProvider>
+      </LoginSettleProvider>
     </PrivyProvider>
   );
 };
