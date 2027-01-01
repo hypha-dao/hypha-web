@@ -59,12 +59,29 @@ vi.mock('@hypha-platform/epics', () => ({
     href,
     lastUpdateLabel,
   }: {
-    card: { person: { name: string; surname: string } };
+    card: {
+      person: { name: string; surname: string; avatarUrl: string | null };
+      roles: { roleTitle: string; timeCommitmentPercent?: number | null }[];
+    };
     href: string;
     lastUpdateLabel?: string | null;
   }) => (
     <a href={href} data-testid="contributor-card">
+      {card.person.avatarUrl ? (
+        <img
+          src={card.person.avatarUrl}
+          alt={`${card.person.name} ${card.person.surname}`}
+        />
+      ) : null}
       <span>{`${card.person.name} ${card.person.surname}`}</span>
+      <span>{card.roles.map((role) => role.roleTitle).join(', ')}</span>
+      {card.roles.map((role) =>
+        role.timeCommitmentPercent == null ? null : (
+          <span
+            key={`${role.roleTitle}-${role.timeCommitmentPercent}`}
+          >{`${role.timeCommitmentPercent}%`}</span>
+        ),
+      )}
       {lastUpdateLabel ? (
         <span data-testid="last-update">{lastUpdateLabel}</span>
       ) : null}
@@ -103,14 +120,15 @@ function person(
   id: number,
   slug: string,
   name: string,
+  extras?: { surname?: string; avatarUrl?: string | null },
 ): CoreContributorRecord['person'] {
   return {
     id,
     slug,
     name,
-    surname: 'Member',
+    surname: extras?.surname ?? 'Member',
     nickname: null,
-    avatarUrl: null,
+    avatarUrl: extras?.avatarUrl ?? null,
     address: `0x${id.toString().padStart(40, '0')}`,
   };
 }
@@ -120,17 +138,30 @@ function role(
   personId: number,
   title: string,
   status: CoreContributorRecord['status'] = 'active',
+  extras?: {
+    name?: string;
+    surname?: string;
+    slug?: string;
+    avatarUrl?: string | null;
+    timeCommitmentPercent?: number;
+  },
 ): CoreContributorRecord {
+  const name = extras?.name ?? `Person${personId}`;
+  const slug = extras?.slug ?? `person-${personId}`;
   return {
     id,
     spaceId: 1,
     spaceSlug: 'demo',
     documentId: id,
     documentSlug: `core-${id}`,
-    person: person(personId, `person-${personId}`, `Person${personId}`),
+    person: person(personId, slug, name, {
+      surname: extras?.surname,
+      avatarUrl: extras?.avatarUrl,
+    }),
     roleTitle: title,
     durationValue: 6,
     durationUnit: 'months',
+    timeCommitmentPercent: extras?.timeCommitmentPercent,
     frequency: 'monthly',
     compensationPeriod: 'month',
     payouts: [{ amount: '100', token: 'USDC' }],
@@ -188,6 +219,72 @@ afterEach(() => {
   state.error = null;
   state.relativeTime = [];
   cleanup();
+});
+
+describe('OverviewCoreContributorsWidget populated state', () => {
+  const vladAvatar = 'https://cdn.example.test/avatar-vlad-qa-sentinel.png';
+  const alexAvatar = 'https://cdn.example.test/avatar-alex-qa-sentinel.png';
+
+  it('shows avatars, names, roles, time commitment, and See more', () => {
+    renderWidget({
+      contributors: [
+        role(11, 11, 'QA sentinel steward', 'active', {
+          name: 'Vlad-qa-sentinel',
+          surname: 'Hramtsov-sentinel',
+          slug: 'vlad-qa-sentinel',
+          avatarUrl: vladAvatar,
+          timeCommitmentPercent: 80,
+        }),
+        role(12, 12, 'QA sentinel facilitator', 'active', {
+          name: 'Alex-qa-sentinel',
+          surname: 'Prate-sentinel',
+          slug: 'alex-qa-sentinel',
+          avatarUrl: alexAvatar,
+          timeCommitmentPercent: 50,
+        }),
+      ],
+    });
+
+    expect(screen.queryByText('emptyAll')).toBeNull();
+    const cards = screen.getAllByTestId('contributor-card');
+    expect(cards).toHaveLength(2);
+    expect(
+      screen
+        .getByRole('img', { name: 'Vlad-qa-sentinel Hramtsov-sentinel' })
+        .getAttribute('src'),
+    ).toBe(vladAvatar);
+    expect(
+      screen
+        .getByRole('img', { name: 'Alex-qa-sentinel Prate-sentinel' })
+        .getAttribute('src'),
+    ).toBe(alexAvatar);
+    expect(screen.getByText('Vlad-qa-sentinel Hramtsov-sentinel')).toBeTruthy();
+    expect(screen.getByText('Alex-qa-sentinel Prate-sentinel')).toBeTruthy();
+    expect(screen.getByText('QA sentinel steward')).toBeTruthy();
+    expect(screen.getByText('QA sentinel facilitator')).toBeTruthy();
+    expect(screen.getByText('80%')).toBeTruthy();
+    expect(screen.getByText('50%')).toBeTruthy();
+    expect(seeMoreLink().getAttribute('href')).toBe(ACTIVE_HREF);
+    expect(cards[0]!.getAttribute('href')).toBe(
+      '/en/dho/demo/core-contributors/person/vlad-qa-sentinel',
+    );
+    expect(cards[1]!.getAttribute('href')).toBe(
+      '/en/dho/demo/core-contributors/person/alex-qa-sentinel',
+    );
+  });
+});
+
+describe('OverviewCoreContributorsWidget empty state', () => {
+  it('keeps the title and propose button and omits the helper sentence', () => {
+    renderWidget({});
+    expect(screen.getByText('emptyAll')).toBeTruthy();
+    expect(screen.queryByText('coreContributorsEmpty')).toBeNull();
+    expect(screen.queryByText('coreContributorsEmptyBody')).toBeNull();
+    expect(document.querySelector('p')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'coreContributorsCreate' }),
+    ).toBeTruthy();
+  });
 });
 
 describe('OverviewCoreContributorsWidget cards', () => {
@@ -373,7 +470,8 @@ describe('OverviewCoreContributorsWidget See more', () => {
       latestUpdateAtByPersonId: { 2: '2026-06-15T11:00:00.000Z' },
     });
 
-    expect(screen.getByText('coreContributorsEmpty')).toBeTruthy();
+    expect(screen.getByText('emptyAll')).toBeTruthy();
+    expect(screen.queryByText('coreContributorsEmptyBody')).toBeNull();
     expect(screen.queryAllByTestId('contributor-card')).toEqual([]);
     expect(seeMoreLink().getAttribute('href')).toBe(PAST_HREF);
     // The old "Past roles (N)" text link is gone, and nothing replaces it.
@@ -399,7 +497,8 @@ describe('OverviewCoreContributorsWidget See more', () => {
 
   it('opens Active when nothing would be listed under Past either', () => {
     const empty = renderWidget({});
-    expect(screen.getByText('coreContributorsEmpty')).toBeTruthy();
+    expect(screen.getByText('emptyAll')).toBeTruthy();
+    expect(screen.queryByText('coreContributorsEmptyBody')).toBeNull();
     expect(seeMoreLink().getAttribute('href')).toBe(ACTIVE_HREF);
     empty.unmount();
 

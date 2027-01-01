@@ -3,6 +3,7 @@ import {
   approvalUrlOf,
   isFinal,
   isOpen,
+  OPERATION_ERROR_MESSAGES,
   operationEndsAt,
   readOperationState,
   readOperationStatus,
@@ -247,5 +248,14 @@ describe('parseSpaceCreateInput', () => {
       field: 'input',
       message: 'Unknown field: logoUrl.',
     });
+  });
+});
+
+describe('what an app is told about an ending (#3010)', () => {
+  it('is plain words, with no technical ones', () => {
+    for (const [code, message] of Object.entries(OPERATION_ERROR_MESSAGES))
+      expect(message, code).not.toMatch(
+        /\b(on[- ]chain|chain|hash|user operation|slug|role)\b/i,
+      );
   });
 });

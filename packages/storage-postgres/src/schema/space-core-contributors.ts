@@ -42,7 +42,8 @@ export const spaceCoreContributors = pgTable(
      */
     timeCommitmentPercent: integer('time_commitment_percent'),
     frequency: text('frequency').notNull(),
-    compensationPeriod: text('compensation_period').notNull(),
+    /** Optional (NOT NULL dropped in migration 0148): null when not stated. */
+    compensationPeriod: text('compensation_period'),
     payouts: jsonb('payouts')
       .$type<CoreContributorPayout[]>()
       .notNull()

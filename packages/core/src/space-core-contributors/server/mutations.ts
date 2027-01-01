@@ -134,7 +134,7 @@ export async function createCoreContributorRole(
       frequency:
         data.frequency ??
         frequencyFromCompensationPeriod(data.compensationPeriod),
-      compensationPeriod: data.compensationPeriod,
+      compensationPeriod: data.compensationPeriod ?? null,
       payouts,
       responsibilities,
       status: 'proposed',

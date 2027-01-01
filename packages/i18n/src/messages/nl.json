@@ -6246,8 +6246,6 @@
     "coreContributorsSeeMore": "Meer bekijken",
     "coreContributorsOpen": "Rol openen",
     "coreContributorsLastUpdate": "Laatste update {when}",
-    "coreContributorsEmpty": "Nog geen kernbijdragers",
-    "coreContributorsEmptyBody": "Als een kernbijdrager-voorstel is aangenomen, verschijnt het lid hier met de rol.",
     "coreContributorsCreate": "Stel een rol voor",
     "coreContributorsSeeAgreements": "Bekijk overeenkomsten",
     "coreContributorsError": "Kernbijdragers zijn niet geladen."
@@ -6887,12 +6885,23 @@
       "state": {
         "signing": "Je wallet wordt gevraagd te ondertekenen...",
         "waiting": "Verstuurd. Wachten op bevestiging van het netwerk...",
+        "notChecked": "Verstuurd, maar het resultaat is nog niet gecontroleerd. Open deze pagina later opnieuw om het te controleren. Maak hem nog niet opnieuw aan.",
         "done": "Klaar. Je Space is gemaakt; je kunt terug naar de app.",
         "cancelled": "Geannuleerd. Er is niets gemaakt.",
+        "expired": "Dit verzoek is afgelopen, dus er is niets verstuurd. Ga terug naar de app om te zien of er een nieuwer verzoek wacht, of begin opnieuw.",
         "unknown": "Je wallet stopte voordat hij bevestigde dat dit verzonden is. Waarschijnlijk is er niets gebeurd, maar controleer je walletactiviteit voordat je het opnieuw probeert.",
         "failed": "Dit kon niet worden voltooid.",
         "unrecorded": "Je wallet heeft dit verzonden, maar Hypha kon het niet vastleggen, dus het kan hier niet worden bevestigd. Controleer je wallet-activiteit en probeer het niet opnieuw.",
         "elsewhere": "Dit is goedgekeurd en wacht op je wallet, misschien in een ander tabblad. Rond het daar af; deze pagina werkt zichzelf bij."
+      },
+      "failure": {
+        "notReported": "Hypha heeft nooit gehoord of je wallet dit verzonden heeft, en de tijd is om. De linknaam zou weer vrij moeten zijn. Controleer je walletactiviteit voordat je het opnieuw probeert.",
+        "timedOut": "Dit is niet op tijd gelukt en Hypha heeft niets opgeslagen. De linknaam zou weer vrij moeten zijn. Controleer je walletactiviteit voordat je het opnieuw probeert.",
+        "writeFailed": "Je Space kon niet volledig worden opgeslagen. Maak hem opnieuw aan in de app. De linknaam zou weer vrij moeten zijn, en de onvoltooide Space blijft ongebruikt.",
+        "chainFailed": "Dit is niet gelukt en er is niets gemaakt. De linknaam zou weer vrij moeten zijn. Je kunt het opnieuw proberen in de app.",
+        "verificationFailed": "Wat verstuurd is, komt niet overeen met wat je hebt goedgekeurd, dus Hypha heeft niets opgeslagen. De linknaam zou weer vrij moeten zijn. Controleer je walletactiviteit voordat je het opnieuw probeert.",
+        "slugTaken": "Je Space kon niet worden opgeslagen, omdat de linknaam nu bezet is. Maak hem opnieuw aan in de app met een andere linknaam. De onvoltooide Space blijft ongebruikt.",
+        "spaceExists": "Deze Space bestaat al, dus er is verder niets opgeslagen. Misschien is hij niet zichtbaar in Hypha. Controleer je Spaces voordat je hem opnieuw aanmaakt."
       },
       "refused": {
         "notPending": "Dit verzoek kan niet meer worden goedgekeurd. Ga terug naar de app en begin opnieuw.",

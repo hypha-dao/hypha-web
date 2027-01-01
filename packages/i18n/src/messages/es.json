@@ -6257,8 +6257,6 @@
     "coreContributorsSeeMore": "Ver más",
     "coreContributorsOpen": "Abrir rol",
     "coreContributorsLastUpdate": "Última actualización {when}",
-    "coreContributorsEmpty": "Aún no hay colaboradores principales",
-    "coreContributorsEmptyBody": "Cuando se aprueba una propuesta de colaborador principal, el miembro aparece aquí con su rol.",
     "coreContributorsCreate": "Proponer un rol",
     "coreContributorsSeeAgreements": "Ver acuerdos",
     "coreContributorsError": "Los colaboradores principales no se cargaron."
@@ -6898,12 +6896,23 @@
       "state": {
         "signing": "Pidiendo a tu billetera que firme...",
         "waiting": "Enviado. Esperando la confirmación de la red...",
+        "notChecked": "Enviado, pero el resultado todavía no se ha comprobado. Vuelve a abrir esta página más tarde para comprobarlo. No lo crees de nuevo todavía.",
         "done": "Listo. Tu Space está creado; puedes volver a la app.",
         "cancelled": "Cancelado. No se creó nada.",
+        "expired": "Esta solicitud ha terminado, así que no se envió nada. Vuelve a la app para ver si hay una más reciente esperando, o empieza de nuevo.",
         "unknown": "Tu wallet se detuvo antes de confirmar que lo envió. Lo más probable es que no haya pasado nada, pero revisa la actividad de tu wallet antes de volver a intentarlo.",
         "failed": "No se pudo completar.",
         "unrecorded": "Tu billetera lo envió, pero Hypha no pudo registrarlo, así que no se puede confirmar aquí. Revisa la actividad de tu billetera y no lo intentes de nuevo.",
         "elsewhere": "Esto se aprobó y está esperando a tu billetera, quizás en otra pestaña. Termínalo allí; esta página se actualiza sola."
+      },
+      "failure": {
+        "notReported": "Hypha nunca supo si tu billetera lo envió, y el tiempo terminó. El nombre de enlace debería estar libre de nuevo. Revisa la actividad de tu billetera antes de volver a intentarlo.",
+        "timedOut": "No se completó a tiempo y Hypha no guardó nada. El nombre de enlace debería estar libre de nuevo. Revisa la actividad de tu billetera antes de volver a intentarlo.",
+        "writeFailed": "Tu Space no se pudo guardar por completo. Créalo de nuevo en la app. El nombre de enlace debería estar libre de nuevo, y el Space sin terminar quedará sin usar.",
+        "chainFailed": "No se completó y no se creó nada. El nombre de enlace debería estar libre de nuevo. Puedes volver a intentarlo en la app.",
+        "verificationFailed": "Lo que se envió no coincide con lo que aprobaste, así que Hypha no guardó nada. El nombre de enlace debería estar libre de nuevo. Revisa la actividad de tu billetera antes de volver a intentarlo.",
+        "slugTaken": "Tu Space no se pudo guardar porque su nombre de enlace ya está ocupado. Créalo de nuevo en la app con otro nombre de enlace. El Space sin terminar quedará sin usar.",
+        "spaceExists": "Este Space ya existe, así que no se guardó nada más. Puede que no aparezca en Hypha. Revisa tus Spaces antes de crearlo de nuevo."
       },
       "refused": {
         "notPending": "Esta solicitud ya no se puede aprobar. Vuelve a la app y empieza de nuevo.",

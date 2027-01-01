@@ -6276,8 +6276,6 @@
     "coreContributorsSeeMore": "See more",
     "coreContributorsOpen": "Open role",
     "coreContributorsLastUpdate": "Last update {when}",
-    "coreContributorsEmpty": "No core contributors yet",
-    "coreContributorsEmptyBody": "When a Core Contributor proposal is accepted, the member appears here with their role.",
     "coreContributorsCreate": "Propose a role",
     "coreContributorsSeeAgreements": "See agreements",
     "coreContributorsError": "Core contributors did not load."
@@ -6903,12 +6901,23 @@
       "state": {
         "signing": "Asking your wallet to sign...",
         "waiting": "Sent. Waiting for the network to confirm it...",
+        "notChecked": "Sent, but the result has not been checked yet. Open this page again later to check it. Don't create it again yet.",
         "done": "Done. Your Space is created; you can go back to the app.",
         "cancelled": "Cancelled. Nothing was created.",
+        "expired": "This request has ended, so nothing was sent. Go back to the app to see if a newer one is waiting, or start again.",
         "unknown": "Your wallet stopped before confirming it sent this. Most likely nothing happened, but check your wallet activity before trying again.",
         "failed": "This could not be completed.",
         "unrecorded": "Your wallet sent this, but Hypha could not record it, so it can't be confirmed here. Check your wallet activity, and don't try again.",
         "elsewhere": "This was approved and is waiting for your wallet, maybe in another tab. Finish it there; this page updates by itself."
+      },
+      "failure": {
+        "notReported": "Hypha never heard whether your wallet sent this, and the time is over. The link name should be free again. Check your wallet activity before you try again.",
+        "timedOut": "This did not go through in time, and Hypha saved nothing. The link name should be free again. Check your wallet activity before you try again.",
+        "writeFailed": "Your Space could not be fully saved. Please create it again in the app. The link name should be free again, and the unfinished Space will stay unused.",
+        "chainFailed": "This did not go through, and nothing was created. The link name should be free again. You can try again in the app.",
+        "verificationFailed": "What was sent does not match what you approved, so Hypha saved nothing. The link name should be free again. Check your wallet activity before you try again.",
+        "slugTaken": "Your Space could not be saved, because its link name is now taken. Please create it again in the app with another link name. The unfinished Space will stay unused.",
+        "spaceExists": "This Space already exists, so nothing more was saved. It may not show in Hypha. Check your Spaces before you create it again."
       },
       "refused": {
         "notPending": "This request can no longer be approved. Go back to the app and start again.",

@@ -3,6 +3,7 @@
 import {
   coreContributorDisplayName,
   displayCoreContributorToken,
+  isCoreContributorCompensationPeriod,
   isCoreContributorTimeCommitmentPercent,
   type CoreContributorRecord,
 } from '@hypha-platform/core/client';
@@ -26,6 +27,12 @@ export function CoreContributorRoleFields({
     role.timeCommitmentPercent,
   )
     ? role.timeCommitmentPercent
+    : null;
+  // Both are optional: a role that states none shows no row for it.
+  const compensationPeriod = isCoreContributorCompensationPeriod(
+    role.compensationPeriod,
+  )
+    ? role.compensationPeriod
     : null;
 
   return (
@@ -68,29 +75,39 @@ export function CoreContributorRoleFields({
             </p>
           </div>
         ) : null}
-        <div className="flex flex-col gap-1">
-          <p className="text-1 text-neutral-11">{t('compensationPeriod')}</p>
-          <p className="text-2 text-foreground">
-            {t(`periods.${role.compensationPeriod}`)}
-          </p>
+        {compensationPeriod !== null ? (
+          <div
+            className="flex flex-col gap-1"
+            data-testid="core-contributor-compensation-period"
+          >
+            <p className="text-1 text-neutral-11">{t('compensationPeriod')}</p>
+            <p className="text-2 text-foreground">
+              {t(`periods.${compensationPeriod}`)}
+            </p>
+          </div>
+        ) : null}
+      </div>
+      {role.payouts.length > 0 ? (
+        <div
+          className="flex flex-col gap-2"
+          data-testid="core-contributor-compensation"
+        >
+          <p className="text-1 text-neutral-11">{t('compensation')}</p>
+          <ul className="flex flex-col gap-1">
+            {role.payouts.map((payout) => (
+              <li
+                key={`${payout.token}-${payout.amount}`}
+                className="text-2 text-foreground"
+              >
+                {t('payoutRow', {
+                  amount: payout.amount,
+                  token: displayCoreContributorToken(payout.token, tokens),
+                })}
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
-      <div className="flex flex-col gap-2">
-        <p className="text-1 text-neutral-11">{t('compensation')}</p>
-        <ul className="flex flex-col gap-1">
-          {role.payouts.map((payout) => (
-            <li
-              key={`${payout.token}-${payout.amount}`}
-              className="text-2 text-foreground"
-            >
-              {t('payoutRow', {
-                amount: payout.amount,
-                token: displayCoreContributorToken(payout.token, tokens),
-              })}
-            </li>
-          ))}
-        </ul>
-      </div>
+      ) : null}
       <div className="flex flex-col gap-2">
         <p className="text-1 text-neutral-11">{t('responsibilities')}</p>
         <ul className="list-disc space-y-1 pl-5">

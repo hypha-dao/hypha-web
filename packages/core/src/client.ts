@@ -71,3 +71,4 @@ export {
 export * from './origin';
 export * from './app-operations/signing';
 export * from './app-operations/summary';
+export type { OperationErrorCode } from './app-operations/status';

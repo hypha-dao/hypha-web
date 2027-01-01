@@ -46,6 +46,7 @@ export function OverviewCoreContributorsWidget({
   placement = 'main',
 }: OverviewCoreContributorsWidgetProps) {
   const t = useTranslations('OverviewOps');
+  const tList = useTranslations('CoreContributor');
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const { person } = useMe();
@@ -95,8 +96,7 @@ export function OverviewCoreContributorsWidget({
         <OverviewEmptyState
           layout={placement === 'rail' ? 'stack' : 'split'}
           icon={UsersRound}
-          title={t('coreContributorsEmpty')}
-          description={t('coreContributorsEmptyBody')}
+          title={tList('emptyAll')}
           action={
             isMember ? (
               <Button asChild size="sm" className="h-7 min-h-7 px-2.5">

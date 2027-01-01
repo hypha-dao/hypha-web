@@ -6242,8 +6242,6 @@
     "coreContributorsSeeMore": "Ver mais",
     "coreContributorsOpen": "Abrir função",
     "coreContributorsLastUpdate": "Última atualização {when}",
-    "coreContributorsEmpty": "Ainda sem contribuidores principais",
-    "coreContributorsEmptyBody": "Quando uma proposta de contribuidor principal é aceite, o membro aparece aqui com a função.",
     "coreContributorsCreate": "Propor uma função",
     "coreContributorsSeeAgreements": "Ver acordos",
     "coreContributorsError": "Os contribuidores principais não carregaram."
@@ -6883,12 +6881,23 @@
       "state": {
         "signing": "Pedindo à sua carteira para assinar...",
         "waiting": "Enviado. Aguardando a confirmação da rede...",
+        "notChecked": "Enviado, mas o resultado ainda não foi verificado. Abra esta página de novo mais tarde para verificar. Não o crie de novo por enquanto.",
         "done": "Pronto. Seu Space foi criado; você pode voltar ao app.",
         "cancelled": "Cancelado. Nada foi criado.",
+        "expired": "Este pedido terminou, por isso nada foi enviado. Volte ao app para ver se há um mais recente esperando, ou comece de novo.",
         "unknown": "A tua carteira parou antes de confirmar que enviou isto. Muito provavelmente nada aconteceu, mas verifica a atividade da carteira antes de tentar novamente.",
         "failed": "Não foi possível concluir.",
         "unrecorded": "Sua carteira enviou isto, mas a Hypha não conseguiu registrá-lo, então não pode ser confirmado aqui. Verifique a atividade da sua carteira e não tente de novo.",
         "elsewhere": "Isto foi aprovado e está aguardando sua carteira, talvez em outra aba. Conclua por lá; esta página se atualiza sozinha."
+      },
+      "failure": {
+        "notReported": "A Hypha nunca soube se sua carteira enviou isto, e o prazo acabou. O nome do link deve estar livre de novo. Verifique a atividade da sua carteira antes de tentar novamente.",
+        "timedOut": "Isto não foi concluído a tempo e a Hypha não salvou nada. O nome do link deve estar livre de novo. Verifique a atividade da sua carteira antes de tentar novamente.",
+        "writeFailed": "Seu Space não pôde ser salvo por completo. Crie-o de novo no app. O nome do link deve estar livre de novo, e o Space inacabado ficará sem uso.",
+        "chainFailed": "Isto não foi concluído e nada foi criado. O nome do link deve estar livre de novo. Você pode tentar novamente no app.",
+        "verificationFailed": "O que foi enviado não corresponde ao que você aprovou, por isso a Hypha não salvou nada. O nome do link deve estar livre de novo. Verifique a atividade da sua carteira antes de tentar novamente.",
+        "slugTaken": "Seu Space não pôde ser salvo, porque o nome do link agora está ocupado. Crie-o de novo no app com outro nome do link. O Space inacabado ficará sem uso.",
+        "spaceExists": "Este Space já existe, por isso nada mais foi salvo. Ele pode não aparecer na Hypha. Verifique seus Spaces antes de criá-lo de novo."
       },
       "refused": {
         "notPending": "Este pedido não pode mais ser aprovado. Volte ao app e comece de novo.",

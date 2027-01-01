@@ -106,6 +106,8 @@ export function parseCoreContributorTimeCommitmentPercent(
 /**
  * A role saved before time commitment existed has none: the key is left out,
  * so a resubmit keeps that form field empty instead of filling in a value.
+ * The same goes for a role with no compensation period or no expected
+ * compensation.
  */
 export function coreContributorFormFromRecord(
   role: CoreContributorRecord,
@@ -119,8 +121,10 @@ export function coreContributorFormFromRecord(
     durationValue: role.durationValue,
     durationUnit: role.durationUnit,
     ...(timeCommitmentPercent !== undefined ? { timeCommitmentPercent } : {}),
-    compensationPeriod: role.compensationPeriod,
-    payouts: role.payouts,
+    ...(role.compensationPeriod
+      ? { compensationPeriod: role.compensationPeriod }
+      : {}),
+    ...(role.payouts.length > 0 ? { payouts: role.payouts } : {}),
     responsibilities: role.responsibilities.map((text) => ({ text })),
   };
 }

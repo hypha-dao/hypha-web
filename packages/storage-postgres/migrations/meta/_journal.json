@@ -1030,6 +1030,20 @@
       "when": 1798721579834,
       "tag": "0146_proposal_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1798741897767,
+      "tag": "0147_overview_core_contributors_hypha_spaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1798797838787,
+      "tag": "0148_core_contributor_optional_compensation_period",
+      "breakpoints": true
     }
   ]
 }
