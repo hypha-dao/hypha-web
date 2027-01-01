@@ -273,11 +273,22 @@ export function homeProposalDraft(overrides: Partial<MyDraftItem> = {}) {
 }
 
 type DraftsState = {
-  /** The person's drafts; `undefined` while the first read is on its way. */
+  /**
+   * Every draft the person has; `undefined` while the first read is on its
+   * way. The stub answers as the server does: with the ones in the spaces
+   * asked for.
+   */
   drafts: MyDraftItem[] | undefined;
   error: Error | null;
+  /**
+   * The answer to a changed space filter has not arrived: the list on hand
+   * is still the one of every space.
+   */
+  stale: boolean;
   /** The language each render asked the drafts in. */
   asked: string[];
+  /** The spaces each render asked the drafts of. */
+  askedSpaces: string[][];
   refreshed: number;
 };
 
@@ -285,7 +296,9 @@ type DraftsState = {
 export const homeDrafts: DraftsState = {
   drafts: [],
   error: null,
+  stale: false,
   asked: [],
+  askedSpaces: [],
   refreshed: 0,
 };
 
@@ -293,7 +306,9 @@ export function resetHomeDrafts(overrides: Partial<DraftsState> = {}) {
   Object.assign(homeDrafts, {
     drafts: [],
     error: null,
+    stale: false,
     asked: [],
+    askedSpaces: [],
     refreshed: 0,
     ...overrides,
   });
@@ -302,11 +317,17 @@ export function resetHomeDrafts(overrides: Partial<DraftsState> = {}) {
 /** `../use-home-drafts`, answering from `homeDrafts`. */
 export const homeUseDraftsStubs = {
   HOME_DRAFTS_URL: '/api/v1/people/me/drafts',
-  useHomeDrafts: (lang: string) => {
+  useHomeDrafts: (lang: string, spaces: readonly string[] = []) => {
     homeDrafts.asked.push(lang);
+    homeDrafts.askedSpaces.push([...spaces]);
+    const answered =
+      spaces.length > 0 && !homeDrafts.stale
+        ? homeDrafts.drafts?.filter((draft) => spaces.includes(draft.spaceSlug))
+        : homeDrafts.drafts;
     return {
-      drafts: homeDrafts.error ? undefined : homeDrafts.drafts,
+      drafts: homeDrafts.error ? undefined : answered,
       isLoading: homeDrafts.drafts === undefined && !homeDrafts.error,
+      stale: homeDrafts.stale && spaces.length > 0,
       error: homeDrafts.error,
       refresh: async () => {
         homeDrafts.refreshed += 1;

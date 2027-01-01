@@ -1191,7 +1191,11 @@ describe('HomeFeedPage', () => {
           .getAllByTestId('home-space-tile')
           .find((item) => item.getAttribute('data-space') === slug)!;
 
+      expect(homeDrafts.askedSpaces.at(-1)).toEqual([]);
+
       fireEvent.click(tile('hypha-energy'));
+      // My drafts asks the server for the chosen space.
+      expect(homeDrafts.askedSpaces.at(-1)).toEqual(['hypha-energy']);
       expect(titlesIn('my-drafts')).toEqual(['Pay the hosting invoice']);
       expect(document.getElementById('my-drafts')?.textContent).toBe(
         'myDraftsTitle:{"count":1}',
@@ -1199,6 +1203,7 @@ describe('HomeFeedPage', () => {
 
       fireEvent.click(tile('hypha-energy'));
       fireEvent.click(tile('hypha-tokenomics'));
+      expect(homeDrafts.askedSpaces.at(-1)).toEqual(['hypha-tokenomics']);
       expect(titlesIn('my-drafts')).toEqual([]);
       expect(
         within(widget('my-drafts')).getByTestId('home-drafts-empty')
@@ -1210,6 +1215,7 @@ describe('HomeFeedPage', () => {
         }),
       );
       expect(titlesIn('my-drafts')).toHaveLength(2);
+      expect(homeDrafts.askedSpaces.at(-1)).toEqual([]);
     });
 
     it('stays off, and asks for nothing, for a person who hid it', () => {

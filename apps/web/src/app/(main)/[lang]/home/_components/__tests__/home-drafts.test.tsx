@@ -272,10 +272,28 @@ describe('HomeDraftsWidget', () => {
     expect(rows()).toEqual([]);
   });
 
+  it('asks the server for every space when no space is chosen', () => {
+    resetHomeDrafts({ drafts: [homeProposalDraft(), homeQuestDraft()] });
+    renderWidget();
+    expect(homeDrafts.askedSpaces).toEqual([[]]);
+    expect(titles()).toHaveLength(2);
+  });
+
+  it('asks the server for the drafts of the chosen spaces, in one order whatever the order they were chosen in', () => {
+    resetHomeDrafts({ drafts: [homeProposalDraft(), homeQuestDraft()] });
+    renderWidget({ chosenSpaces: ['hypha-platform', 'hypha-energy'] });
+    expect(homeDrafts.askedSpaces.at(-1)).toEqual([
+      'hypha-energy',
+      'hypha-platform',
+    ]);
+    expect(titles()).toHaveLength(2);
+  });
+
   it('lists only the drafts of the chosen spaces, and offers to clear the filter when none is left', () => {
     resetHomeDrafts({ drafts: [homeProposalDraft(), homeQuestDraft()] });
     const onClearSpaces = vi.fn();
     const view = renderWidget({ chosenSpaces: ['hypha-platform'] });
+    expect(homeDrafts.askedSpaces.at(-1)).toEqual(['hypha-platform']);
     expect(titles()).toEqual(['Map the watershed']);
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
       'HomeFeed.myDraftsTitle:{"count":1}',
@@ -289,6 +307,32 @@ describe('HomeDraftsWidget', () => {
       within(empty).getByRole('button', { name: 'HomeFeed.clearFilter' }),
     );
     expect(onClearSpaces).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the server before saying a chosen space has no drafts', () => {
+    // The list on hand is the one of every space, and nothing in it is in
+    // the space just chosen. The space may still have older drafts.
+    resetHomeDrafts({ drafts: [homeProposalDraft()], stale: true });
+    renderWidget({ chosenSpaces: ['hypha-platform'] });
+    expect(
+      screen.getByTestId('home-drafts-loading').getAttribute('aria-busy'),
+    ).toBe('true');
+    expect(screen.queryByTestId('home-drafts-empty')).toBeNull();
+    expect(rows()).toEqual([]);
+    // No count of a list that is not known yet.
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'HomeFeed.widgetDrafts',
+    );
+  });
+
+  it('shows no row of another space while the answer to a new filter is on its way', () => {
+    resetHomeDrafts({
+      drafts: [homeProposalDraft(), homeQuestDraft()],
+      stale: true,
+    });
+    renderWidget({ chosenSpaces: ['hypha-platform'] });
+    expect(titles()).toEqual(['Map the watershed']);
+    expect(screen.queryByTestId('home-drafts-loading')).toBeNull();
   });
 
   it('shows a draft of a space the person is no longer in, under the space name it has', () => {

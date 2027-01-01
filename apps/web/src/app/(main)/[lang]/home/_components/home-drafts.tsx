@@ -101,6 +101,10 @@ export function HomeDraftRow({
  * started and has not published, most recently edited first. Each row opens
  * its draft in the create form it was saved from.
  *
+ * Home's space filter goes with the request: the server lists the drafts of
+ * the chosen spaces, so an older draft in a chosen space is not lost behind
+ * newer ones elsewhere.
+ *
  * It loads on its own, after Home, so drafts that fail or are slow never hold
  * back or break the other widgets.
  */
@@ -121,8 +125,15 @@ export function HomeDraftsWidget({
 }) {
   const t = useTranslations('HomeFeed');
   const now = useNow({ updateInterval: 60_000 });
-  const { drafts, isLoading, error, refresh } = useHomeDrafts(lang);
-  const spaceFiltered = chosenSpaces.size > 0;
+  const chosen = useMemo(() => [...chosenSpaces].sort(), [chosenSpaces]);
+  const { drafts, isLoading, stale, error, refresh } = useHomeDrafts(
+    lang,
+    chosen,
+  );
+  const spaceFiltered = chosen.length > 0;
+  // The server narrows to the chosen spaces. Until it answers a changed
+  // filter, the list on hand is narrowed here, so no row of another space
+  // shows under the filter.
   const items = useMemo(
     () =>
       spaceFiltered
@@ -130,6 +141,9 @@ export function HomeDraftsWidget({
         : drafts ?? [],
     [drafts, chosenSpaces, spaceFiltered],
   );
+  // The list on hand has nothing for the new filter, and the server has not
+  // said yet whether the chosen spaces have drafts: wait, do not say "none".
+  const waiting = isLoading || (stale && items.length === 0);
   const logos = useMemo(
     () => new Map(spaces.map((space) => [space.slug, space.logo])),
     [spaces],
@@ -140,7 +154,9 @@ export function HomeDraftsWidget({
       widget="my-drafts"
       slot={slot}
       title={
-        drafts ? t('myDraftsTitle', { count: items.length }) : t('widgetDrafts')
+        drafts && !waiting
+          ? t('myDraftsTitle', { count: items.length })
+          : t('widgetDrafts')
       }
       icon={FilePen}
     >
@@ -149,7 +165,7 @@ export function HomeDraftsWidget({
           section={t('sectionDrafts')}
           onRetry={() => void refresh()}
         />
-      ) : isLoading ? (
+      ) : waiting ? (
         <div data-testid="home-drafts-loading" aria-busy="true">
           <HomeRowsSkeleton rowHeight={84} />
         </div>
@@ -171,7 +187,7 @@ export function HomeDraftsWidget({
           items={items}
           itemKey={(draft) => draft.key}
           label={t('draftsList')}
-          resetKey={[...chosenSpaces].sort().join(',')}
+          resetKey={chosen.join(',')}
           renderItem={(draft) => (
             <HomeDraftRow
               draft={draft}
