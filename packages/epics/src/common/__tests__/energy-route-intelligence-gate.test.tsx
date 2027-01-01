@@ -222,6 +222,8 @@ const TEST_AND_DOCS_ALLOWLIST = [
   'packages/epics/src/common/__tests__/phone-layout-lock.test.tsx',
   'packages/epics/src/common/__tests__/ai-panel-header-next-image.test.ts',
   'packages/epics/src/people/components/__tests__/member-connections.test.ts',
+  // Mobile tab bar test mocks the hook; it does not fetch intelligence.
+  'packages/epics/src/people/components/__tests__/mobile-tab-bar.test.tsx',
   'apps/web/src/lib/white-label/__tests__/host-login.test.ts',
   'apps/web/src/lib/white-label/__tests__/host-mode.test.ts',
   // The host allowlist entry for Messages (a path rule, not a fetch).

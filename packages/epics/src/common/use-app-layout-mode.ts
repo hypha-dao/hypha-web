@@ -1,11 +1,7 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useIsMobile } from '@hypha-platform/ui';
-import {
-  readRecentSpaceSlugs,
-  subscribeRecentSpaceSlugs,
-} from './recent-space-history';
 import {
   layoutModeForViewport,
   readAppLayoutMode,
@@ -33,15 +29,4 @@ export function useAppLayoutMode(): AppLayoutMode {
   );
   const isPhone = useIsMobile() === true;
   return layoutModeForViewport(stored, isPhone);
-}
-
-/** Last space the member opened. Focus uses it when the current page is not a space. */
-export function useRecentSpaceSlug(): string | null {
-  const [slug, setSlug] = useState<string | null>(null);
-  useEffect(() => {
-    const sync = (slugs: string[]) => setSlug(slugs[0] ?? null);
-    sync(readRecentSpaceSlugs());
-    return subscribeRecentSpaceSlugs(sync);
-  }, []);
-  return slug;
 }
