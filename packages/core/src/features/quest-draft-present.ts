@@ -21,7 +21,7 @@ export type QuestDraftPerson = {
 
 export type QuestDraftListItem = {
   id: number;
-  /** Permanent quest id, shared with the quest made from this draft. */
+  /** Permanent quest id, shared with the first quest made from this draft. */
   uid: string;
   spaceSlug: string;
   title: string;

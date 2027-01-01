@@ -11,6 +11,8 @@ const activeQuest = {
   members: [],
 };
 
+const NEW_UID = vi.hoisted(() => 'quest_new-uid-sentinel');
+vi.mock('../../quest-uid', () => ({ newQuestUid: () => NEW_UID }));
 vi.mock('../queries', () => ({
   getSpaceQuestBySlug: vi.fn(async () => activeQuest),
 }));
@@ -1376,7 +1378,6 @@ describe('updateSpaceQuest consumes the source draft once the proposal is linked
 });
 
 describe('createSpaceQuest gives the quest its permanent id (#3167)', () => {
-  const UID_FORMAT = /^quest_[0-7][0-9a-hjkmnp-tv-z]{25}$/;
   const create = (
     capture: ReturnType<typeof captureDb>,
     draft: Record<string, unknown> = {},
@@ -1404,7 +1405,7 @@ describe('createSpaceQuest gives the quest its permanent id (#3167)', () => {
   it('a quest created without a draft gets its own id, never one from input', async () => {
     const capture = captureDb();
     expect((await create(capture)).ok).toBe(true);
-    expect(capture.rowsOf(spaceQuests)[0]?.uid).toMatch(UID_FORMAT);
+    expect(capture.rowsOf(spaceQuests)[0]?.uid).toBe(NEW_UID);
   });
 
   it('a quest created from a draft takes the id of the draft', async () => {
@@ -1419,8 +1420,7 @@ describe('createSpaceQuest gives the quest its permanent id (#3167)', () => {
     const capture = captureDb({ uidHolders: [{ uid: DRAFT_UID }] });
     expect((await create(capture, fromDraft())).ok).toBe(true);
     const [quest] = capture.rowsOf(spaceQuests);
-    expect(quest?.uid).toMatch(UID_FORMAT);
-    expect(quest?.uid).not.toBe(DRAFT_UID);
+    expect(quest?.uid).toBe(NEW_UID);
     expect(quest?.sourceDraftId).toBe(12);
   });
 });

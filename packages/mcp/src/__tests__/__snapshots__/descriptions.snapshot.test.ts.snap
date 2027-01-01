@@ -3641,7 +3641,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
                   ],
                 },
                 "uid": {
-                  "description": "The permanent id of the quest, the same on its draft and on the quest made from it. It never changes. The tools take the quest slug, or the draft \`id\`, not this.",
+                  "description": "The permanent id of the quest, the same on its draft and on the first quest made from it. If the same draft is published again as another quest, that quest has its own id. It never changes. The tools take the quest slug, or the draft \`id\`, not this.",
                   "type": "string",
                 },
                 "updatedAt": {
@@ -4349,7 +4349,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             "type": "object",
           },
           "uid": {
-            "description": "The permanent id of the quest, the same on its draft and on the quest made from it. It never changes. The tools take the quest slug, or the draft \`id\`, not this.",
+            "description": "The permanent id of the quest, the same on its draft and on the first quest made from it. If the same draft is published again as another quest, that quest has its own id. It never changes. The tools take the quest slug, or the draft \`id\`, not this.",
             "type": "string",
           },
           "updatedAt": {
@@ -5292,7 +5292,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
                   "type": "number",
                 },
                 "uid": {
-                  "description": "The permanent id of the quest, the same on its draft and on the quest made from it. It never changes. The tools take the quest slug, or the draft \`id\`, not this.",
+                  "description": "The permanent id of the quest, the same on its draft and on the first quest made from it. If the same draft is published again as another quest, that quest has its own id. It never changes. The tools take the quest slug, or the draft \`id\`, not this.",
                   "type": "string",
                 },
                 "updatedAt": {
@@ -5844,7 +5844,7 @@ exports[`tools/list is the reviewed text, in the fixed order > matches the snaps
             ],
           },
           "uid": {
-            "description": "The permanent id of the quest, the same on its draft and on the quest made from it. It never changes. The tools take the quest slug, or the draft \`id\`, not this.",
+            "description": "The permanent id of the quest, the same on its draft and on the first quest made from it. If the same draft is published again as another quest, that quest has its own id. It never changes. The tools take the quest slug, or the draft \`id\`, not this.",
             "type": "string",
           },
           "updatedAt": {

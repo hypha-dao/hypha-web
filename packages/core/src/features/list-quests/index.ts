@@ -49,7 +49,7 @@ export type ListQuestsInput = {
 };
 
 export type QuestItem = {
-  /** Permanent quest id, shared with the draft it was made from. */
+  /** Permanent quest id. The first quest made from a draft shares the draft's; a later one has its own. */
   uid: string;
   slug: string;
   name: string;

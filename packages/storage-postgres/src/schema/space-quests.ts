@@ -55,7 +55,7 @@ export const spaceQuests = pgTable(
   {
     id: serial('id').primaryKey(),
     /**
-     * Permanent id, shared with the draft the quest was made from. Never changed. No default here:
+     * Permanent id, shared by a draft and the first quest made from it. Never changed. No default here:
      * every insert sends it. The database keeps one (0152) for the previous version of the app.
      */
     uid: text('uid').notNull(),
@@ -195,7 +195,7 @@ export const spaceQuestDrafts = pgTable(
   'space_quest_drafts',
   {
     id: serial('id').primaryKey(),
-    /** Permanent quest id: the quest made from this draft takes it. Never changed. */
+    /** Permanent quest id: the first quest made from this draft takes it. Never changed. */
     uid: text('uid').notNull(),
     spaceId: integer('space_id')
       .notNull()

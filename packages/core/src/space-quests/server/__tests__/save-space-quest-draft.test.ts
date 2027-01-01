@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
+const NEW_UID = vi.hoisted(() => 'quest_new-uid-sentinel');
+vi.mock('../../quest-uid', () => ({ newQuestUid: () => NEW_UID }));
 vi.mock('../../../space/server/queries', () => ({
   findSpaceBySlug: vi.fn(async () => ({ id: 3, slug: 'sandbox' })),
 }));
@@ -272,7 +274,7 @@ describe('saveSpaceQuestDraft permanent id (#3167)', () => {
       { spaceSlug: 'sandbox', authorPersonId: 7, payload },
       { db } as unknown as DbConfig,
     );
-    expect(inserted?.uid).toMatch(/^quest_[0-7][0-9a-hjkmnp-tv-z]{25}$/);
-    expect(result).toMatchObject({ ok: true, draft: { uid: inserted?.uid } });
+    expect(inserted?.uid).toBe(NEW_UID);
+    expect(result).toMatchObject({ ok: true, draft: { uid: NEW_UID } });
   });
 });
