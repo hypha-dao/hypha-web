@@ -33,12 +33,19 @@ import {
 } from '@hypha-platform/core/client';
 import { useCallAutoLower } from './call-auto-lower';
 import {
+  hasDepartedHands,
+  NO_DEPARTED_HANDS,
+  nextDepartedHands,
+  type CallDepartedHands,
+} from './call-departed-hands';
+import {
   addCallEnergy,
   CALM_CALL_ENERGY,
   readCallEnergy,
 } from './call-mycelium-state-effects';
 import {
   countedCallStatus,
+  deviceKey,
   nextCallStatusHolds,
   type CallStatusHolds,
 } from './call-status-hold';
@@ -470,6 +477,7 @@ export function useCallReactions({
   /** The saved status was looked at for this call. */
   const restoredRef = useRef(false);
   const holdsRef = useRef<CallStatusHolds>(new Map());
+  const departedHandsRef = useRef<CallDepartedHands>(NO_DEPARTED_HANDS);
 
   /** Nothing carries over to another room or client. */
   useEffect(() => {
@@ -499,6 +507,7 @@ export function useCallReactions({
       reconciler.reset();
       restoredRef.current = false;
       holdsRef.current = new Map();
+      departedHandsRef.current = NO_DEPARTED_HANDS;
       setStatuses(new Map());
       setSettledReads(new Set());
       bumpReactions();
@@ -708,6 +717,7 @@ export function useCallReactions({
   const entries = [...statuses.values()];
   const raisedByUser = new Map<string, number>();
   const awayUsers = new Set<string>();
+  const raisedDevices = new Set<string>();
   for (const membership of memberships) {
     const own = entries.filter(
       (entry) =>
@@ -723,6 +733,7 @@ export function useCallReactions({
         (eventId) => arrivedRef.current.has(`${kind}|${eventId}`),
       );
     for (const { userId, raisedAt } of counted('hand')) {
+      raisedDevices.add(deviceKey(membership));
       const earlier = raisedByUser.get(userId);
       if (earlier === undefined || raisedAt < earlier) {
         raisedByUser.set(userId, raisedAt);
@@ -730,6 +741,23 @@ export function useCallReactions({
     }
     if (counted('away').length > 0) awayUsers.add(membership.userId);
   }
+  const others = memberships.filter(({ userId }) => userId !== currentUserId);
+  const awayOthers = others.filter(({ userId }) => awayUsers.has(userId));
+  const awayDevices = new Set(awayOthers.map(deviceKey));
+  /** Out of the call ourselves (left, or refreshing it), the list empties: nobody dropped out. */
+  departedHandsRef.current =
+    inCall && memberships.length > 0
+      ? nextDepartedHands(departedHandsRef.current, {
+          waiting: new Set(
+            others
+              .map(deviceKey)
+              .filter((key) => raisedDevices.has(key) && !awayDevices.has(key)),
+          ),
+          present: new Set(others.map(deviceKey)),
+          away: awayDevices,
+          now: Date.now(),
+        })
+      : NO_DEPARTED_HANDS;
   /** Our own shows from the click, whatever the server has so far. */
   const desired = reconciler.getDesired();
   if (inCall && currentUserId) {
@@ -917,6 +945,7 @@ export function useCallReactions({
     othersPresent: line.some(
       (entry) => entry.userId !== currentUserId && !entry.away,
     ),
+    someoneMayReturn: () => hasDepartedHands(departedHandsRef.current),
     lower: lowerHand,
   });
 

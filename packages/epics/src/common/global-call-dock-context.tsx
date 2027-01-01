@@ -9,6 +9,7 @@ import {
   setGroupCallSessionActive,
   subscribeGroupCallPleaseLeave,
   useBlockAutoReload,
+  useConfirmPageLeave,
   useMatrix,
   CALL_BACKGROUND_IMAGES,
   useSpaceBySlug,
@@ -382,6 +383,12 @@ function useGlobalCallDockValue() {
     (call.callState !== 'idle' && call.callState !== 'error') ||
       (call.recordingStatus !== 'idle' && call.recordingStatus !== 'error'),
   );
+  const callUp =
+    call.callState === 'connected' ||
+    call.callState === 'connecting' ||
+    call.callState === 'awaiting_media' ||
+    call.callState === 'initializing';
+  useConfirmPageLeave(callUp);
   const currentUserId = client?.getUserId() ?? null;
   const callReactions = useCallReactions({
     client,
@@ -419,11 +426,7 @@ function useGlobalCallDockValue() {
 
   // Connecting counts: a previous call's upload landing now belongs in the new call's notices, not
   // on a closing screen after it.
-  callUpRef.current =
-    call.callState === 'connected' ||
-    call.callState === 'connecting' ||
-    call.callState === 'awaiting_media' ||
-    call.callState === 'initializing';
+  callUpRef.current = callUp;
   // #2857: a save that finished after the call keeps the dock up for a moment, then lets go. One
   // from during the call was its in-call notice; it goes with the call, it does not reopen the dock.
   const savingCapture = call.recordingStatus === 'uploading';

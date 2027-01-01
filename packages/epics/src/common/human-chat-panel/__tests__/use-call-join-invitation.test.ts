@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { renderHook, act } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearJoinInviteDismissed,
   persistJoinInviteDismissed,
@@ -10,10 +10,12 @@ import {
 
 describe('use-call-join-invitation (CSH-DISCOVER-1)', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     sessionStorage.clear();
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     sessionStorage.clear();
   });
 
@@ -58,11 +60,34 @@ describe('use-call-join-invitation (CSH-DISCOVER-1)', () => {
     expect(result.current.open).toBe(false);
 
     rerender({ showJoinOpportunity: false });
+    vi.advanceTimersByTime(30_000);
     rerender({ showJoinOpportunity: true });
     expect(result.current.open).toBe(true);
   });
 
-  it('clears dismissal when the join opportunity ends', () => {
+  it('stays dismissed when the same call is back within 30 s, each time (#3043)', () => {
+    const { result, rerender } = renderHook(
+      ({ showJoinOpportunity }) =>
+        useCallJoinInvitation({
+          roomId: '!room:matrix.org',
+          showJoinOpportunity,
+        }),
+      { initialProps: { showJoinOpportunity: true } },
+    );
+    act(() => result.current.dismiss());
+
+    for (let reload = 0; reload < 2; reload += 1) {
+      rerender({ showJoinOpportunity: false });
+      vi.advanceTimersByTime(29_999);
+      rerender({ showJoinOpportunity: true });
+      expect(result.current.open).toBe(false);
+      /** Long up again: the dismissal holds for as long as the call does. */
+      vi.advanceTimersByTime(120_000);
+      expect(readJoinInviteDismissed('!room:matrix.org')).toBe(true);
+    }
+  });
+
+  it('clears dismissal 30 s after the join opportunity ends', () => {
     persistJoinInviteDismissed('!room:matrix.org');
     expect(readJoinInviteDismissed('!room:matrix.org')).toBe(true);
 
@@ -76,6 +101,8 @@ describe('use-call-join-invitation (CSH-DISCOVER-1)', () => {
     );
 
     rerender({ showJoinOpportunity: false });
+    expect(readJoinInviteDismissed('!room:matrix.org')).toBe(true);
+    vi.advanceTimersByTime(30_000);
     expect(readJoinInviteDismissed('!room:matrix.org')).toBe(false);
     clearJoinInviteDismissed('!room:matrix.org');
   });

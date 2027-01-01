@@ -6,6 +6,7 @@ import { ClientEvent, RoomEvent } from 'matrix-js-sdk';
 import type { RoomMessageEventContent } from 'matrix-js-sdk/lib/@types/events';
 import type { LocalVideoTrack, Room as LiveKitRoom } from 'livekit-client';
 import {
+  ConnectionState,
   LocalAudioTrack,
   RoomEvent as LiveKitRoomEvent,
   Track,
@@ -147,6 +148,15 @@ import {
   fetchLivekitConnectCredentials,
 } from './livekit-jwt';
 import { getTabId } from '../matrix-tab-id';
+import {
+  getRemoteGroupCallHold,
+  releaseGroupCallHoldOnPageHide,
+} from './active-group-call-registry';
+import {
+  sendCallLeaveWithKeepalive,
+  pageLeavesToSend,
+  type OwedCallLeave,
+} from './call-page-leave';
 import {
   activeSpeakerKeyFromRoom,
   attachLiveKitRoomMediaListeners,
@@ -670,7 +680,21 @@ export function useSpaceGroupCall(
    * teardown and avoid racing the SDK.
    */
   const leaveInFlightRef = useRef<Promise<void> | null>(null);
+  /** #3043: set before the membership is published, cleared once its removal is confirmed. */
+  const owedLeavesRef = useRef(new Map<MatrixRtcSessionLike, OwedCallLeave>());
+  /** The room of a join under way, in `liveKitRoomRef` only once it succeeds. */
+  const joiningLiveKitRoomRef = useRef<LiveKitRoom | null>(null);
+  const leaveRtcSession = useCallback(async (session: MatrixRtcSessionLike) => {
+    const owed = owedLeavesRef.current.get(session);
+    const left = await session.leaveRoomSession(5000);
+    /** Joined again meanwhile: that one is still owed. */
+    if (left && owedLeavesRef.current.get(session) === owed) {
+      owedLeavesRef.current.delete(session);
+    }
+  }, []);
   const isJoiningRef = useRef(false);
+  /** The join epoch that set `isJoiningRef` and the call state: a stale join leaves a newer one's alone. */
+  const joinStateOwnerRef = useRef(0);
   /** Batches rapid track events into one React update per frame. */
   const feedUpdateRafRef = useRef<number | null>(null);
   const lastJoinKindRef = useRef<'audio' | 'video' | null>(null);
@@ -1493,7 +1517,7 @@ export function useSpaceGroupCall(
               }
             }
             try {
-              await session?.leaveRoomSession(5000);
+              if (session) await leaveRtcSession(session);
             } catch (err) {
               if (process.env.NODE_ENV === 'development') {
                 console.debug(
@@ -1514,9 +1538,10 @@ export function useSpaceGroupCall(
         }
         liveKitRoomRef.current = null;
       } else if (session && !options?.skipGroupCallLeave) {
-        void session.leaveRoomSession(5000).catch(() => undefined);
+        void leaveRtcSession(session).catch(() => undefined);
       }
       rtcSessionRef.current = null;
+      joiningLiveKitRoomRef.current = null;
 
       activeCallRoomIdRef.current = null;
       isJoiningRef.current = false;
@@ -1554,7 +1579,7 @@ export function useSpaceGroupCall(
       }
       lastRoomIdForTelemetryRef.current = null;
     },
-    [beginCaptureRuntimeAsync, finalizeRecording],
+    [beginCaptureRuntimeAsync, finalizeRecording, leaveRtcSession],
   );
 
   runCleanupRef.current = runCleanup;
@@ -2211,6 +2236,13 @@ export function useSpaceGroupCall(
       const joinEpoch = joinEpochRef.current;
 
       isJoiningRef.current = true;
+      joinStateOwnerRef.current = joinEpoch;
+      /** Cancelled: reset the join state, unless a newer join has taken it over. */
+      const abandonStaleJoin = () => {
+        if (joinStateOwnerRef.current !== joinEpoch) return;
+        isJoiningRef.current = false;
+        abortStaleJoinAttempt(setCallState);
+      };
       const newSessionId = newCallSessionId();
       setCallSessionId(newSessionId);
       lastJoinKindRef.current = kind;
@@ -2282,8 +2314,7 @@ export function useSpaceGroupCall(
        * here instead of continuing to publish a MatrixRTC membership / open a LiveKit connection
        * for an already-abandoned join. */
       if (joinEpoch !== joinEpochRef.current) {
-        isJoiningRef.current = false;
-        abortStaleJoinAttempt(setCallState);
+        abandonStaleJoin();
         return;
       }
 
@@ -2331,13 +2362,24 @@ export function useSpaceGroupCall(
        * so the other participant kept seeing/hearing a "failed" local join.
        */
       let lkRoomForJoinAttempt: LiveKitRoom | null = null;
+      let sessionForJoinAttempt: MatrixRtcSessionLike | null = null;
+      /** This attempt's entry in `owedLeavesRef`: it leaves only its own membership. */
+      let owedLeave: OwedCallLeave | null = null;
 
       try {
         const session = getMatrixRtcSession(client, matrixRoom);
+        sessionForJoinAttempt = session;
         rtcSessionRef.current = session;
         logJoinDebugStep('join-step:session-created');
         const jwtServiceUrl = await resolveLivekitJwtServiceUrl(client);
         logJoinDebugStep('join-step:jwt-service-url-resolved');
+        /** #3043: cancelled meanwhile, e.g. by a return from the back/forward cache: publish nothing. */
+        if (joinEpoch !== joinEpochRef.current) {
+          abandonStaleJoin();
+          return;
+        }
+        owedLeave = { client, roomId: activeRoomId };
+        owedLeavesRef.current.set(session, owedLeave);
         await session.joinRoomSession(
           [{ type: 'livekit', livekit_service_url: jwtServiceUrl }],
           undefined,
@@ -2355,6 +2397,7 @@ export function useSpaceGroupCall(
         logJoinDebugStep('join-step:livekit-credentials-fetched');
         const lkRoom = createLiveKitRoom();
         lkRoomForJoinAttempt = lkRoom;
+        joiningLiveKitRoomRef.current = lkRoom;
         const detachRtcDebugListeners = attachLiveKitRtcDebugListeners(lkRoom, {
           roomId,
           kind,
@@ -2388,9 +2431,10 @@ export function useSpaceGroupCall(
 
         if (joinEpoch !== joinEpochRef.current) {
           await lkRoom.disconnect().catch(() => undefined);
-          await session.leaveRoomSession(5000).catch(() => undefined);
-          isJoiningRef.current = false;
-          abortStaleJoinAttempt(setCallState);
+          if (owedLeavesRef.current.get(session) === owedLeave) {
+            await leaveRtcSession(session).catch(() => undefined);
+          }
+          abandonStaleJoin();
           return;
         }
 
@@ -2421,9 +2465,10 @@ export function useSpaceGroupCall(
         // #2797: the member may have left while the microphones were listed.
         if (joinEpoch !== joinEpochRef.current) {
           await lkRoom.disconnect().catch(() => undefined);
-          await session.leaveRoomSession(5000).catch(() => undefined);
-          isJoiningRef.current = false;
-          abortStaleJoinAttempt(setCallState);
+          if (owedLeavesRef.current.get(session) === owedLeave) {
+            await leaveRtcSession(session).catch(() => undefined);
+          }
+          abandonStaleJoin();
           return;
         }
         const joinMicMuted =
@@ -2466,13 +2511,15 @@ export function useSpaceGroupCall(
          */
         if (joinEpoch !== joinEpochRef.current) {
           await lkRoom.disconnect().catch(() => undefined);
-          await session.leaveRoomSession(5000).catch(() => undefined);
-          isJoiningRef.current = false;
-          abortStaleJoinAttempt(setCallState);
+          if (owedLeavesRef.current.get(session) === owedLeave) {
+            await leaveRtcSession(session).catch(() => undefined);
+          }
+          abandonStaleJoin();
           return;
         }
 
         liveKitRoomRef.current = lkRoom;
+        joiningLiveKitRoomRef.current = null;
         activeCallRoomIdRef.current = activeRoomId;
         setRoom(lkRoom);
         attachLiveKitListeners(lkRoom);
@@ -2523,8 +2570,19 @@ export function useSpaceGroupCall(
           void lkRoomForJoinAttempt.disconnect().catch(() => undefined);
         }
         if (joinEpoch !== joinEpochRef.current) {
-          isJoiningRef.current = false;
-          abortStaleJoinAttempt(setCallState);
+          /**
+           * #3043: a cancelled join that failed after publishing its membership: remove it, unless
+           * a newer join has published one since.
+           */
+          const staleSession = sessionForJoinAttempt;
+          if (
+            staleSession &&
+            owedLeave &&
+            owedLeavesRef.current.get(staleSession) === owedLeave
+          ) {
+            void leaveRtcSession(staleSession).catch(() => undefined);
+          }
+          abandonStaleJoin();
           return;
         }
         isJoiningRef.current = false;
@@ -2585,6 +2643,7 @@ export function useSpaceGroupCall(
       syncLocalMuteState,
       updateParticipantCount,
       emitCallSessionEnd,
+      leaveRtcSession,
     ],
   );
 
@@ -3808,16 +3867,49 @@ export function useSpaceGroupCall(
     };
   }, [emitCallSessionEnd]);
 
-  // Best-effort MatrixRTC leave on tab/browser close.
+  const resetAfterLeaveRef = useRef(resetAfterLeave);
+  resetAfterLeaveRef.current = resetAfterLeave;
+  /**
+   * #3043: leaving when the page really goes away. Never in `beforeunload`, which runs before the
+   * browser's prompt is answered: Cancel must keep the call.
+   */
   useEffect(() => {
-    const handleBeforeUnload = (): void => {
-      const session = rtcSessionRef.current;
-      if (!session) return;
-      void session.leaveRoomSession(5000).catch(() => undefined);
+    let leftOnPageHide = false;
+    const onPageHide = () => {
+      const lkRoom = liveKitRoomRef.current ?? joiningLiveKitRoomRef.current;
+      const liveInCall =
+        isJoiningRef.current ||
+        (liveKitRoomRef.current != null &&
+          liveKitRoomRef.current.state !== ConnectionState.Disconnected);
+      const leaves = pageLeavesToSend(owedLeavesRef.current, {
+        liveSession: liveInCall ? rtcSessionRef.current : null,
+        otherTabRoomId: getRemoteGroupCallHold()?.roomId ?? null,
+      });
+      for (const leave of leaves) sendCallLeaveWithKeepalive(leave);
+      if (lkRoom) {
+        leftOnPageHide = true;
+        /** Our own disconnect, not a failed call. */
+        liveKitListenerCleanupRef.current?.();
+        liveKitListenerCleanupRef.current = null;
+        void lkRoom.disconnect().catch(() => undefined);
+      }
+      leftOnPageHide ||= isJoiningRef.current;
+      releaseGroupCallHoldOnPageHide();
     };
-    window.addEventListener('beforeunload', handleBeforeUnload);
+    /**
+     * Back from the back/forward cache: the call was left. Cleared here, or the SDK would find its
+     * membership gone and publish it again, with no audio or video behind it.
+     */
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted || !leftOnPageHide) return;
+      leftOnPageHide = false;
+      resetAfterLeaveRef.current();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
     return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
     };
   }, []);
 

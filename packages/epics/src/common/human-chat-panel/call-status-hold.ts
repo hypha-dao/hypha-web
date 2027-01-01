@@ -16,7 +16,7 @@ export type CallStatusHold = {
 /** By `userId|deviceId`. */
 export type CallStatusHolds = ReadonlyMap<string, CallStatusHold>;
 
-const deviceKey = (m: CallMembershipRef) => `${m.userId}|${m.deviceId}`;
+export const deviceKey = (m: CallMembershipRef) => `${m.userId}|${m.deviceId}`;
 
 /** A device that left the memberships is forgotten; one that stays keeps its replaced events. */
 export function nextCallStatusHolds(

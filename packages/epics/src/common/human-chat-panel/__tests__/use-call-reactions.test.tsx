@@ -1575,6 +1575,94 @@ describe('useCallReactions: Attention keeps its place, and Away', () => {
     },
   );
 
+  describe('when another drops out of the call (#3043)', () => {
+    /** Bob is first in line, Alice second; Bob's tab goes away and he leaves the call. */
+    async function bobDropsOut({ raises = true, isAway = false } = {}) {
+      const server = createServer();
+      const alice = await server.join(ALICE);
+      const bob = await server.join(BOB);
+      if (raises) await toggleHand(bob);
+      if (isAway) await away(bob, true);
+      await advance(1_000);
+      await toggleHand(alice);
+      await act(async () => alice.update({ activeSpeakerKey: BOB }));
+      bob.closeTab();
+      await server.setMemberships((memberships) => {
+        memberships.splice(
+          memberships.findIndex((m) => m.userId === BOB),
+          1,
+        );
+      });
+      return { server, alice };
+    }
+    const speaks = async (member: Member) => {
+      await act(async () => member.update({ activeSpeakerKey: ALICE }));
+      await settle();
+    };
+
+    it('keeps the hand of the next in line, and the order once they are back', async () => {
+      const { server, alice } = await bobDropsOut();
+      await advance(10_000);
+      expect(hands(alice)).toEqual([ALICE]);
+      await speaks(alice);
+      expect(alice.hook.result.current.localHandRaised).toBe(true);
+
+      await server.join(BOB);
+      await settle();
+      expect(hands(alice)).toEqual([BOB, ALICE]);
+    });
+
+    it.each([
+      ['they are gone for longer', {}, 31_000],
+      ['they had no hand up', { raises: false }, 1_000],
+      ['they were Away', { isAway: true }, 1_000],
+    ])('lowers it when %s', async (_, how, after) => {
+      const { alice } = await bobDropsOut(how);
+      await advance(after);
+      await speaks(alice);
+      expect(alice.hook.result.current.localHandRaised).toBe(false);
+    });
+
+    it('lowers it after all when they do not come back', async () => {
+      const { alice } = await bobDropsOut();
+      await speaks(alice);
+      await advance(28_000);
+      expect(alice.hook.result.current.localHandRaised).toBe(true);
+      await advance(3_000);
+      expect(alice.hook.result.current.localHandRaised).toBe(false);
+    });
+
+    it('does not take our own refresh of the call for others dropping out', async () => {
+      const server = createServer();
+      const alice = await server.join(ALICE);
+      const bob = await server.join(BOB);
+      await toggleHand(bob);
+      const all: Membership[] = [];
+      await server.setMemberships((memberships) => {
+        all.push(...memberships.splice(0));
+      });
+      await server.setMemberships((memberships) => memberships.push(...all));
+      await toggleHand(bob);
+      await toggleHand(alice);
+      expect(hands(alice)).toEqual([ALICE]);
+      await act(async () => alice.update({ activeSpeakerKey: BOB }));
+      await speaks(alice);
+      expect(alice.hook.result.current.localHandRaised).toBe(false);
+    });
+
+    it('lowers it once they are back and lowered theirs', async () => {
+      const { server, alice } = await bobDropsOut();
+      await advance(5_000);
+      const bob = await server.join(BOB);
+      await settle();
+      await toggleHand(bob);
+      await settle();
+      expect(hands(alice)).toEqual([ALICE]);
+      await speaks(alice);
+      expect(alice.hook.result.current.localHandRaised).toBe(false);
+    });
+  });
+
   it('keeps its own hand when a read after a sync gap misses it', async () => {
     const server = createServer();
     const alice = await server.join(ALICE);
