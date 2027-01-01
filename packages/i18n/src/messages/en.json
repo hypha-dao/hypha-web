@@ -1029,6 +1029,7 @@
     "widgetAdventures": "My adventures",
     "widgetAdventuresDescription": "Tasks, milestones and quests you're on",
     "myDraftsTitle": "My drafts ({count})",
+    "draftsSubtitle": "Quest and proposal drafts you've started: open one to continue and publish.",
     "draftsList": "Your drafts",
     "draftsEmpty": "No drafts.",
     "draftsEmptyFiltered": "No drafts in the selected spaces.",

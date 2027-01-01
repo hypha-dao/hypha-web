@@ -536,6 +536,7 @@
     "widgetAdventures": "Mine eventyr",
     "widgetAdventuresDescription": "Oppgaver, milepæler og oppdrag du er med på",
     "myDraftsTitle": "Mine utkast ({count})",
+    "draftsSubtitle": "Utkast til oppdrag og forslag du har påbegynt: åpne ett for å fortsette og publisere.",
     "draftsList": "Dine utkast",
     "draftsEmpty": "Ingen utkast.",
     "draftsEmptyFiltered": "Ingen utkast i de valgte spacene.",

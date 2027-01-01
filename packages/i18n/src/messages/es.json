@@ -536,6 +536,7 @@
     "widgetAdventures": "Mis aventuras",
     "widgetAdventuresDescription": "Tareas, hitos y misiones en los que participas",
     "myDraftsTitle": "Mis borradores ({count})",
+    "draftsSubtitle": "Borradores de misiones y propuestas que empezaste: abre uno para continuar y publicarlo.",
     "draftsList": "Tus borradores",
     "draftsEmpty": "No hay borradores.",
     "draftsEmptyFiltered": "No hay borradores en los espacios seleccionados.",

@@ -159,6 +159,7 @@ export function HomeDraftsWidget({
           : t('widgetDrafts')
       }
       icon={FilePen}
+      subtitle={t('draftsSubtitle')}
     >
       {error ? (
         <HomeSectionError

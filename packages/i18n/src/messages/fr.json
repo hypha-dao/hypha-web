@@ -536,6 +536,7 @@
     "widgetAdventures": "Mes aventures",
     "widgetAdventuresDescription": "Tâches, jalons et quêtes auxquels vous participez",
     "myDraftsTitle": "Mes brouillons ({count})",
+    "draftsSubtitle": "Brouillons de quêtes et de propositions que vous avez commencés : ouvrez-en un pour continuer et le publier.",
     "draftsList": "Vos brouillons",
     "draftsEmpty": "Aucun brouillon.",
     "draftsEmptyFiltered": "Aucun brouillon dans les espaces sélectionnés.",

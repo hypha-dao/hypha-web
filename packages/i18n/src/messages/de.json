@@ -536,6 +536,7 @@
     "widgetAdventures": "Meine Abenteuer",
     "widgetAdventuresDescription": "Aufgaben, Meilensteine und Quests, an denen du beteiligt bist",
     "myDraftsTitle": "Meine Entwürfe ({count})",
+    "draftsSubtitle": "Quest- und Vorschlagsentwürfe, die du begonnen hast: Öffne einen, um weiterzumachen und zu veröffentlichen.",
     "draftsList": "Deine Entwürfe",
     "draftsEmpty": "Keine Entwürfe.",
     "draftsEmptyFiltered": "Keine Entwürfe in den ausgewählten Spaces.",

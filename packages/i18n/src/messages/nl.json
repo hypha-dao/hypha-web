@@ -536,6 +536,7 @@
     "widgetAdventures": "Mijn avonturen",
     "widgetAdventuresDescription": "Taken, mijlpalen en quests waar je aan werkt",
     "myDraftsTitle": "Mijn concepten ({count})",
+    "draftsSubtitle": "Concepten van quests en voorstellen die je bent begonnen: open er een om verder te gaan en te publiceren.",
     "draftsList": "Je concepten",
     "draftsEmpty": "Geen concepten.",
     "draftsEmptyFiltered": "Geen concepten in de geselecteerde spaces.",

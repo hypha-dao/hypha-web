@@ -536,6 +536,7 @@
     "widgetAdventures": "Minhas aventuras",
     "widgetAdventuresDescription": "Tarefas, marcos e missões em que você está",
     "myDraftsTitle": "Meus rascunhos ({count})",
+    "draftsSubtitle": "Rascunhos de missões e propostas que você começou: abra um para continuar e publicar.",
     "draftsList": "Seus rascunhos",
     "draftsEmpty": "Nenhum rascunho.",
     "draftsEmptyFiltered": "Nenhum rascunho nos espaços selecionados.",

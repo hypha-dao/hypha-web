@@ -121,6 +121,48 @@ describe('HomeDraftsWidget', () => {
   beforeEach(() => resetHomeDrafts());
   afterEach(cleanup);
 
+  it('says what it is in one muted line directly under its title, whatever it holds', () => {
+    const line = () => {
+      const heading = screen.getByRole('heading', { level: 2 });
+      const text = screen.getByText('HomeFeed.draftsSubtitle');
+      expect(text.tagName).toBe('P');
+      // The line every Home widget has: same element, same small muted text.
+      expect(text.className).toBe('text-[12px] text-muted-foreground');
+      // In the widget's header, right after the title row; the list is below.
+      const header = text.parentElement;
+      expect(header?.contains(heading)).toBe(true);
+      expect(header?.lastElementChild).toBe(text);
+      expect(header?.children).toHaveLength(2);
+      expect(header?.parentElement?.firstElementChild).toBe(header);
+      return text;
+    };
+    resetHomeDrafts({ drafts: [homeProposalDraft(), homeQuestDraft()] });
+    renderWidget();
+    const text = line();
+    expect(
+      text.compareDocumentPosition(screen.getByRole('list')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    cleanup();
+
+    // With nothing to list, while the list is read, and when it failed.
+    resetHomeDrafts();
+    renderWidget();
+    line();
+    expect(screen.getByTestId('home-drafts-empty')).toBeTruthy();
+    cleanup();
+
+    resetHomeDrafts({ drafts: undefined });
+    renderWidget();
+    line();
+    cleanup();
+
+    resetHomeDrafts({ error: new Error('drafts down') });
+    renderWidget();
+    line();
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
   it('is titled My drafts with its count, and reads the drafts in the language of the page', () => {
     resetHomeDrafts({ drafts: [homeProposalDraft(), homeQuestDraft()] });
     renderWidget();

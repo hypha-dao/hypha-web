@@ -536,6 +536,7 @@
     "widgetAdventures": "Мои авантури",
     "widgetAdventuresDescription": "Задачи, пресвртници и мисии на кои работиш",
     "myDraftsTitle": "Мои нацрти ({count})",
+    "draftsSubtitle": "Нацрти на мисии и предлози што ги започна: отвори еден за да продолжиш и да го објавиш.",
     "draftsList": "Твоите нацрти",
     "draftsEmpty": "Нема нацрти.",
     "draftsEmptyFiltered": "Нема нацрти во избраните простори.",

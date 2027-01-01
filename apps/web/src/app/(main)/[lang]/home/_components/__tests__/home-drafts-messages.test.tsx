@@ -96,6 +96,12 @@ describe('My drafts, in the real messages', () => {
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
       'My drafts (3)',
     );
+    expect(
+      screen.getByTestId('home-widget-my-drafts').querySelector('p')
+        ?.textContent,
+    ).toBe(
+      "Quest and proposal drafts you've started: open one to continue and publish.",
+    );
     expect(screen.getByRole('list').getAttribute('aria-label')).toBe(
       'Your drafts',
     );
@@ -154,6 +160,16 @@ describe('My drafts, in the real messages', () => {
       });
       const list = renderIn(lang);
       expect(screen.getAllByTestId('home-draft-row').length).toBeGreaterThan(0);
+      // What the widget is, in one short sentence of the language's own.
+      const line = MESSAGES[lang].HomeFeed.draftsSubtitle;
+      expect(
+        screen.getByTestId('home-widget-my-drafts').querySelector('p')
+          ?.textContent,
+      ).toBe(line);
+      expect(line).toMatch(/^\S.*\.$/);
+      expect(line.slice(0, -1)).not.toMatch(/[.!?]/);
+      expect(line.length).toBeLessThanOrEqual(120);
+      if (lang !== 'en') expect(line).not.toBe(en.HomeFeed.draftsSubtitle);
       list.unmount();
 
       resetHomeDrafts({ drafts: [homeQuestDraft()] });
