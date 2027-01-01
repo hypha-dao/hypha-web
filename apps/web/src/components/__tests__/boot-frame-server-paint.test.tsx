@@ -45,7 +45,7 @@ describe('opening frame in the server HTML', () => {
   it('on a space it leaves with the page HTML, by a style rule', () => {
     const html = frameHtml('/en/dho/hypha-platform/overview');
     expect(html).toContain('data-boot-leaves="paint"');
-    expect(html).toContain('body:has([data-boot-page])');
+    expect(html).toContain('body:has([data-boot-page]:not([hidden] *))');
     expect(html).toContain('Opening');
   });
 

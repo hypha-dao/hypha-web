@@ -47,9 +47,11 @@ const FINISH_MS = 320;
  * `data-boot-page` mark with that HTML, and this rule needs no JavaScript, so
  * the screen is visible while the scripts are still on their way. A browser
  * without `:has()` keeps the frame until this component has hydrated.
+ * React streams a pending boundary into a hidden div first; its marker must
+ * not uncover the page until that boundary is revealed.
  */
 const LEAVE_ON_PAINT_CSS =
-  "body:has([data-boot-page]) [data-boot-leaves='paint']{display:none}";
+  "body:has([data-boot-page]:not([hidden] *)) [data-boot-leaves='paint']{display:none}";
 
 function formatSpaceLabel(template: string, name: string): string {
   return template.replace(/\{name\}/g, name);
