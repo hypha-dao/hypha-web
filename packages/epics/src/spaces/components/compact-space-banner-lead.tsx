@@ -43,12 +43,31 @@ function clampParallaxScrollY(scrollY: number): number {
 export function CompactSpaceBannerLead({ src, plain = false, onError }: Props) {
   const [ready, setReady] = React.useState(false);
   const [imageFailed, setImageFailed] = React.useState(false);
+  // The photo is held back (transparent) so it can fade in when it has
+  // loaded. Not in the server HTML and the first render: there it is simply
+  // shown, so a photo the browser already has is on screen before the scripts
+  // run. On a slow phone that is many seconds, and it is the largest thing on
+  // the screen. A photo that has not arrived when the scripts start is held
+  // from then on and fades in as before.
+  const [heldForFade, setHeldForFade] = React.useState(false);
+  const imageRef = React.useRef<HTMLImageElement | null>(null);
+  const mountedSrcRef = React.useRef(src);
   const mainScrollY = useMainColumnScrollY();
   const [reduceMotion, setReduceMotion] = React.useState(false);
 
+  React.useLayoutEffect(() => {
+    const image = imageRef.current;
+    if (image?.complete && image.naturalWidth > 0) return;
+    setHeldForFade(true);
+  }, []);
+
   React.useEffect(() => {
+    // Not on mount: a photo that was already on screen stays on screen.
+    if (mountedSrcRef.current === src) return;
+    mountedSrcRef.current = src;
     setReady(false);
     setImageFailed(false);
+    setHeldForFade(true);
   }, [src]);
 
   React.useLayoutEffect(() => {
@@ -63,7 +82,10 @@ export function CompactSpaceBannerLead({ src, plain = false, onError }: Props) {
 
   const parallaxY = reduceMotion ? 0 : clampParallaxScrollY(mainScrollY);
   const imageVisible = ready && !imageFailed;
-  const loadedOverlayOpacity = imageVisible ? 1 : 0;
+  const photoShown = !imageFailed && (ready || !heldForFade);
+  // The scrims go with the photo, so text on it stays readable from the
+  // first paint.
+  const loadedOverlayOpacity = photoShown ? 1 : 0;
   // Pass the optimizer URL as `src` so React 19 / next/image preload cannot
   // `new Image()` the UploadThing original. GIFs stay on the CDN.
   const imageSrc = spaceBannerImageSrc(src);
@@ -127,6 +149,7 @@ export function CompactSpaceBannerLead({ src, plain = false, onError }: Props) {
       >
         <div className="relative h-full w-full min-h-[8rem]">
           <Image
+            ref={imageRef}
             src={imageSrc}
             alt=""
             fill
@@ -138,7 +161,7 @@ export function CompactSpaceBannerLead({ src, plain = false, onError }: Props) {
               'object-cover object-center transition-opacity duration-320 ease-out',
               imageFailed
                 ? 'pointer-events-none opacity-0'
-                : imageVisible
+                : photoShown
                 ? 'opacity-100'
                 : 'opacity-0',
             )}
