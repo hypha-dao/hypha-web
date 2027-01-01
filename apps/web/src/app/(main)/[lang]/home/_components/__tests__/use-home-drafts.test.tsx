@@ -195,6 +195,162 @@ describe('useHomeDrafts', () => {
     expect(result.current.drafts).toHaveLength(1);
   });
 
+  describe('when the account changes while Home stays open', () => {
+    const MEMBER_B = 'did:privy:another-member';
+    const TOKEN_B = 'another-token-123456789';
+    const ofA = [
+      homeProposalDraft({ title: 'Private draft of A' }),
+      homeQuestDraft({ title: 'Private quest draft of A' }),
+    ];
+    const ofB = [
+      homeQuestDraft({ key: 'quest:77', id: 77, title: 'Draft of B' }),
+    ];
+    const isTokenOfB = (request: Request) =>
+      request.token === `Bearer ${TOKEN_B}`;
+
+    /** The hook, and the list every one of its renders gave. */
+    function mount(spaces: string[] = []) {
+      const seen: Array<ReturnType<typeof useHomeDrafts>['drafts']> = [];
+      const view = renderHook(
+        () => {
+          const value = useHomeDrafts('en', spaces);
+          seen.push(value.drafts);
+          return value;
+        },
+        { wrapper },
+      );
+      return { ...view, seen };
+    }
+
+    function switchToB(jwt: string | null = TOKEN_B) {
+      auth.memberId = MEMBER_B;
+      auth.jwt = jwt;
+    }
+
+    it("never gives the drafts of the account before while the next account's are read", async () => {
+      let release: (() => void) | null = null;
+      const requests = server(async (request) => {
+        if (!isTokenOfB(request)) return Response.json({ drafts: ofA });
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return Response.json({ drafts: ofB });
+      });
+      const { result, rerender, seen } = mount();
+      await waitFor(() => expect(result.current.drafts).toEqual(ofA));
+
+      switchToB();
+      const switchedAt = seen.length;
+      rerender();
+      // At once, before B's read has even been sent: no list, and not A's.
+      expect(result.current.drafts).toBeUndefined();
+      expect(result.current).toMatchObject({
+        isLoading: true,
+        stale: false,
+        error: null,
+      });
+      await waitFor(() => expect(requests.filter(isTokenOfB)).toHaveLength(1));
+      expect(result.current.drafts).toBeUndefined();
+      expect(result.current.isLoading).toBe(true);
+
+      await act(async () => {
+        release?.();
+      });
+      await waitFor(() => expect(result.current.drafts).toEqual(ofB));
+      expect(result.current).toMatchObject({ isLoading: false, error: null });
+
+      const after = seen.slice(switchedAt);
+      expect(after.length).toBeGreaterThan(1);
+      for (const drafts of after) {
+        expect(drafts === undefined || drafts === result.current.drafts).toBe(
+          true,
+        );
+      }
+      expect(JSON.stringify(after)).not.toContain('of A');
+    });
+
+    it.each([
+      ['every space', [] as string[]],
+      ['the same chosen space', ['hypha-platform']],
+    ])(
+      "never gives them when the next account's read fails, with %s asked for",
+      async (_name, spaces) => {
+        let fail = true;
+        const requests = server((request) => {
+          if (!isTokenOfB(request)) return Response.json({ drafts: ofA });
+          return fail
+            ? Response.json({ error: 'Failed to load drafts' }, { status: 500 })
+            : Response.json({ drafts: ofB });
+        });
+        const { result, rerender, seen } = mount(spaces);
+        await waitFor(() => expect(result.current.drafts).toEqual(ofA));
+
+        switchToB();
+        const switchedAt = seen.length;
+        rerender();
+        expect(result.current.drafts).toBeUndefined();
+        // The failure is said: there is no list of B's to keep on screen.
+        await waitFor(() => expect(result.current.error).not.toBeNull());
+        expect(result.current.drafts).toBeUndefined();
+        expect(result.current).toMatchObject({
+          isLoading: false,
+          stale: false,
+        });
+        expect(requests.filter(isTokenOfB).length).toBeGreaterThanOrEqual(1);
+        expect(
+          seen.slice(switchedAt).every((drafts) => drafts === undefined),
+        ).toBe(true);
+
+        fail = false;
+        await act(async () => {
+          await result.current.refresh();
+        });
+        await waitFor(() => expect(result.current.drafts).toEqual(ofB));
+        expect(result.current.error).toBeNull();
+        expect(JSON.stringify(seen.slice(switchedAt))).not.toContain('of A');
+      },
+    );
+
+    it("gives nothing, and asks nothing, until the next account's own token is there", async () => {
+      const requests = server((request) =>
+        Response.json({ drafts: isTokenOfB(request) ? ofB : ofA }),
+      );
+      const { result, rerender, seen } = mount();
+      await waitFor(() => expect(result.current.drafts).toEqual(ofA));
+      const before = requests.length;
+
+      // B is signed in; B's token has not been fetched yet.
+      switchToB(null);
+      const switchedAt = seen.length;
+      rerender();
+      expect(result.current.drafts).toBeUndefined();
+      expect(result.current).toMatchObject({ isLoading: true, error: null });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(result.current.drafts).toBeUndefined();
+      expect(requests).toHaveLength(before);
+
+      auth.jwt = TOKEN_B;
+      rerender();
+      await waitFor(() => expect(result.current.drafts).toEqual(ofB));
+      expect(requests.slice(before).every(isTokenOfB)).toBe(true);
+      expect(JSON.stringify(seen.slice(switchedAt))).not.toContain('of A');
+    });
+
+    it('gives nothing once nobody is signed in', async () => {
+      server(() => Response.json({ drafts: ofA }));
+      const { result, rerender } = mount();
+      await waitFor(() => expect(result.current.drafts).toEqual(ofA));
+
+      auth.memberId = null;
+      auth.jwt = null;
+      rerender();
+      expect(result.current.drafts).toBeUndefined();
+      expect(result.current.stale).toBe(false);
+    });
+  });
+
   it('is an empty list when the person has no drafts', async () => {
     server(() => Response.json({ drafts: [] }));
     const { result } = renderHook(() => useHomeDrafts('en'), { wrapper });

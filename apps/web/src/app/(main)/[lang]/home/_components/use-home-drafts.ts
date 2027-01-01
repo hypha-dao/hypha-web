@@ -12,8 +12,12 @@ export const HOME_DRAFTS_URL = '/api/v1/people/me/drafts';
 /** The most the endpoint gives (`MY_DRAFTS_MAX`). */
 const HOME_DRAFTS_LIMIT = 100;
 
-/** A list, and the question it answers. */
-type FetchedDrafts = { drafts: MyDraftItem[]; asked: string };
+/** A list, the question it answers, and the member whose drafts they are. */
+type FetchedDrafts = {
+  drafts: MyDraftItem[];
+  asked: string;
+  memberId: string | null;
+};
 
 type DraftsKey = readonly [url: string, memberId: string | null, asked: string];
 
@@ -28,7 +32,9 @@ type DraftsKey = readonly [url: string, memberId: string | null, asked: string];
  * of the person's latest drafts that happens to be in it. None: every space.
  *
  * While a changed question is being answered the list of the question before
- * stays (`stale` is true).
+ * stays (`stale` is true), for the same member only. A list read for another
+ * member is never given: after a switch of account, and until the new member
+ * can be asked for, there is no list, whatever is still in the cache.
  *
  * Read again when the tab is looked at again: a draft opens in another tab,
  * and one that was published or deleted there is gone on the way back.
@@ -52,14 +58,14 @@ export function useHomeDrafts(lang: string, spaces: readonly string[] = []) {
   );
   const { data, error, mutate } = useSWR<FetchedDrafts, Error>(
     ready ? ([HOME_DRAFTS_URL, memberId, asked] as const) : null,
-    async ([url, , question]: DraftsKey) => {
+    async ([url, member, question]: DraftsKey) => {
       const token = jwtRef.current;
       if (!token) throw new Error('Access token not ready');
       const body = await fetchWithToken<{ drafts?: MyDraftItem[] }>(
         `${url}?${question}`,
         token,
       );
-      return { drafts: body.drafts ?? [], asked: question };
+      return { drafts: body.drafts ?? [], asked: question, memberId: member };
     },
     {
       refreshInterval: POLL.BACKGROUND,
@@ -70,11 +76,17 @@ export function useHomeDrafts(lang: string, spaces: readonly string[] = []) {
   const refresh = useCallback(async () => {
     await mutate();
   }, [mutate]);
-  const stale = data !== undefined && data.asked !== asked;
+  // `keepPreviousData` keeps the list of the key before, and the key before
+  // can be another member's: only a list read for this member counts.
+  const own =
+    ready && data !== undefined && data.memberId === memberId
+      ? data
+      : undefined;
+  const stale = own !== undefined && own.asked !== asked;
   return {
-    drafts: data?.drafts,
+    drafts: own?.drafts,
     /** Nothing to show yet: the first read. */
-    isLoading: data === undefined && !error,
+    isLoading: own === undefined && !error,
     /** The list on hand answers the question before this one. */
     stale,
     /**
@@ -82,7 +94,7 @@ export function useHomeDrafts(lang: string, spaces: readonly string[] = []) {
      * only the one of the question before. A failed refresh of the list on
      * screen is not an error to show.
      */
-    error: data === undefined || stale ? error ?? null : null,
+    error: own === undefined || stale ? error ?? null : null,
     refresh,
   };
 }
