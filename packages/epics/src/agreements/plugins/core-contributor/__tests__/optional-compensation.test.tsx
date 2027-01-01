@@ -111,6 +111,35 @@ function publish() {
   fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
 }
 
+function periodTrigger() {
+  return screen.getByRole('combobox', { name: COPY.compensationPeriod });
+}
+
+/** What the open period list calls on its items and jsdom does not have. */
+function installListSupport() {
+  if (!HTMLElement.prototype.hasPointerCapture) {
+    HTMLElement.prototype.hasPointerCapture = () => false;
+  }
+  if (!HTMLElement.prototype.setPointerCapture) {
+    HTMLElement.prototype.setPointerCapture = () => undefined;
+  }
+  if (!HTMLElement.prototype.releasePointerCapture) {
+    HTMLElement.prototype.releasePointerCapture = () => undefined;
+  }
+  if (!HTMLElement.prototype.scrollIntoView) {
+    HTMLElement.prototype.scrollIntoView = () => undefined;
+  }
+}
+
+/** Opens the period list and chooses the option with this text. */
+async function choosePeriod(optionText: string) {
+  installListSupport();
+  const trigger = periodTrigger();
+  fireEvent.pointerDown(trigger, { button: 0, pointerId: 1 });
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('option', { name: optionText }));
+}
+
 afterEach(() => {
   payoutArrayProps.last = undefined;
   cleanup();
@@ -201,5 +230,52 @@ describe('Core Contributor form: optional compensation', () => {
     expect(Object.keys(errors)).toEqual(['payouts']);
     expect(errors.payouts[0]?.token?.message).toBe('Please select a token');
     expect(onPublish).not.toHaveBeenCalled();
+  });
+
+  it('clears a period the form was opened with: the old period is no longer shown and none is published', async () => {
+    // As a draft or a resubmitted role restores it.
+    const { onPublish, onRefused } = renderPlugin({
+      ...LEFT_EMPTY,
+      compensationPeriod: 'quarter',
+    });
+    expect(periodTrigger().textContent).toBe(COPY.periods.quarter);
+
+    await choosePeriod(COPY.compensationPeriodPlaceholder);
+
+    await waitFor(() =>
+      expect(periodTrigger().textContent).toBe(
+        COPY.compensationPeriodPlaceholder,
+      ),
+    );
+    expect(periodTrigger().textContent).not.toContain(COPY.periods.quarter);
+    publish();
+
+    await waitFor(() => expect(onPublish).toHaveBeenCalledTimes(1));
+    const published = onPublish.mock.calls[0]![0] as Record<string, unknown>;
+    expect(published.compensationPeriod).toBeUndefined();
+    expect(published.payouts).toEqual([]);
+    expect(onRefused).not.toHaveBeenCalled();
+    // Still cleared after publishing: the restored period has not come back.
+    expect(periodTrigger().textContent).toBe(
+      COPY.compensationPeriodPlaceholder,
+    );
+  });
+
+  it('replaces a period the form was opened with by the one chosen', async () => {
+    const { onPublish } = renderPlugin({
+      ...LEFT_EMPTY,
+      compensationPeriod: 'quarter',
+    });
+
+    await choosePeriod(COPY.periods.year);
+
+    await waitFor(() =>
+      expect(periodTrigger().textContent).toBe(COPY.periods.year),
+    );
+    publish();
+    await waitFor(() => expect(onPublish).toHaveBeenCalledTimes(1));
+    expect(onPublish.mock.calls[0]![0]).toMatchObject({
+      compensationPeriod: 'year',
+    });
   });
 });

@@ -249,6 +249,30 @@ describe('createCoreContributorRole optional compensation', () => {
     expect(db.insertedValues?.compensationPeriod).toBeNull();
   });
 
+  // The form sends an empty string once a chosen period is cleared.
+  it.each([[''], [null], [undefined]])(
+    'stores the cleared compensation period %j as null',
+    async (compensationPeriod) => {
+      const db = createDb();
+      const result = await createCoreContributorRole(
+        {
+          ...neither,
+          compensationPeriod,
+          payouts: [{ amount: '1', token: OTHER }],
+        } as never,
+        { db: db as never, origin: appOrigin(), ...member },
+      );
+
+      expect(result).toEqual({ ok: true, contributor: record });
+      expect(db.insertedValues?.compensationPeriod).toBeNull();
+      expect(db.insertedValues?.frequency).toBe('monthly');
+      // The rest of the role is stored as given.
+      expect(db.insertedValues?.payouts).toEqual([
+        { amount: '1', token: OTHER },
+      ]);
+    },
+  );
+
   it('stores each field without the other', async () => {
     const onlyPeriod = createDb();
     await createCoreContributorRole(

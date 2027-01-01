@@ -177,10 +177,11 @@ export const CoreContributorPlugin = ({
                 {t('plugins.coreContributor.compensationPeriod')}
               </FormLabel>
               <Select
+                // Cleared to an empty string, never undefined: the form
+                // would show the value it was opened with again. The schema
+                // reads the empty string as no period.
                 onValueChange={(value) =>
-                  field.onChange(
-                    value === NO_COMPENSATION_PERIOD ? undefined : value,
-                  )
+                  field.onChange(value === NO_COMPENSATION_PERIOD ? '' : value)
                 }
                 value={field.value ?? ''}
               >

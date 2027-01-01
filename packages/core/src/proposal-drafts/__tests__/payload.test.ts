@@ -294,6 +294,13 @@ describe('type-specific validation uses the form’s own rules', () => {
     expect(
       proposalDraftOpenIssues('core-contributor', { ...complete, payouts: [] }),
     ).toEqual([]);
+    // What the form's autosave keeps once a chosen period is cleared.
+    expect(
+      proposalDraftOpenIssues('core-contributor', {
+        ...complete,
+        compensationPeriod: '',
+      }),
+    ).toEqual([]);
 
     // A value that is given is still checked.
     const wrong = checkProposalDraftFields('core-contributor', {
