@@ -6,7 +6,13 @@ import { mutate } from 'swr';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { lastVisitedSpaceSlug } from '@hypha-platform/epics/app-nav';
 
-const MAIN_TABS = ['home', 'messages', 'my-wallet', 'network'] as const;
+const MAIN_TABS = [
+  'home',
+  'messages',
+  'my-spaces',
+  'my-wallet',
+  'network',
+] as const;
 
 /**
  * Full-route prefetch of the screens the nav actually opens.
@@ -16,9 +22,9 @@ const MAIN_TABS = ['home', 'messages', 'my-wallet', 'network'] as const;
  * link never starts. The call waits until the browser is idle so these
  * requests do not compete with the first screen.
  *
- * Wallet is included. The spaces control opens the last space, not the
- * catalog of every space, so that catalog is prefetched only when there is
- * no remembered space.
+ * Wallet is included. The spaces control opens the My spaces list, so that
+ * list is always prefetched. The last space is warmed too when one is
+ * remembered.
  */
 export function PrefetchMainTabs({ locale }: { locale: string }) {
   const router = useRouter();
@@ -50,7 +56,7 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
             `/${locale}/dho/${spaceSlug}/wallet`,
             `/${locale}/dho/${spaceSlug}/energy`,
           ]
-        : [`/${locale}/my-spaces`]),
+        : []),
     ];
     for (const href of hrefs) {
       router.prefetch(href);

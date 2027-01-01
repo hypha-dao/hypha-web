@@ -1,6 +1,6 @@
 'use client';
 
-import { getLocaleMessagesSync } from '@hypha-platform/i18n/messages';
+import { getAiPanelMessagesSync } from '@hypha-platform/i18n/ai-panel-messages';
 
 import type { OnboardingSetupJourneyMessageLabels } from './onboarding-setup-journey-ui';
 
@@ -40,8 +40,7 @@ const LEGACY_SETUP_JOURNEY_MESSAGES: Record<
 };
 
 function readAiPanel(locale: string): AiPanelRecord {
-  return (getLocaleMessagesSync(locale).messages.AiPanel ??
-    {}) as AiPanelRecord;
+  return getAiPanelMessagesSync(locale);
 }
 
 function readAiPanelString(locale: string, key: string): string | undefined {

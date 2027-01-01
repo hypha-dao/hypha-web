@@ -17,7 +17,7 @@ import {
   PanelWrapLayout,
 } from '@hypha-platform/epics/panel-layout';
 import { MemberPresenceProvider } from '@hypha-platform/epics/member-presence';
-import { LayoutContextSwitch } from '@hypha-platform/epics';
+import { LayoutContextSwitch } from '@hypha-platform/epics/layout-context-switch';
 import {
   MobileContentFrame,
   MobileTabBar,
