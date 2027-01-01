@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { mutate } from 'swr';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { lastVisitedSpaceSlug } from '@hypha-platform/epics/app-nav';
+import { useScreenPrefetchAllowed } from '@hypha-platform/epics/screen-prefetch';
 
 const MAIN_TABS = [
   'home',
@@ -25,6 +26,9 @@ const MAIN_TABS = [
  * Wallet is included. The spaces control opens the My spaces list, so that
  * list is always prefetched. The last space is warmed too when one is
  * remembered.
+ *
+ * Eight whole screens: they wait for the document to load and go idle, and
+ * are skipped on a slow or data-saving connection (`screen-prefetch.ts`).
  */
 export function PrefetchMainTabs({ locale }: { locale: string }) {
   const router = useRouter();
@@ -32,6 +36,7 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
   const getAccessTokenRef = useRef(getAccessToken);
   getAccessTokenRef.current = getAccessToken;
   const [start, setStart] = useState(false);
+  const prefetchAllowed = useScreenPrefetchAllowed();
 
   useEffect(() => {
     const enable = () => setStart(true);
@@ -47,7 +52,7 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
     start && typeof window !== 'undefined' ? lastVisitedSpaceSlug() : null;
 
   useEffect(() => {
-    if (!start) return;
+    if (!start || !prefetchAllowed) return;
     const hrefs = [
       ...MAIN_TABS.map((tab) => `/${locale}/${tab}`),
       ...(spaceSlug
@@ -61,7 +66,7 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
     for (const href of hrefs) {
       router.prefetch(href);
     }
-  }, [start, locale, spaceSlug, router]);
+  }, [start, prefetchAllowed, locale, spaceSlug, router]);
 
   useEffect(() => {
     if (!start || authLoading || !spaceSlug) return;

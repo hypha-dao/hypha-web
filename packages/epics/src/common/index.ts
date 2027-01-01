@@ -333,6 +333,7 @@ export {
   useAfterIdle,
   useEnergyGatedSWRKey,
   useEnergyOverviewIdleGate,
+  useScreenPrefetchGate,
 } from './use-after-idle';
 export * from './composer';
 export * from './action-capabilities';

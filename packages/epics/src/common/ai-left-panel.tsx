@@ -71,7 +71,7 @@ import { OptimizedAvatarImage } from './optimized-avatar-image';
 import {
   toLinkPrefetch,
   toScreenLinkPrefetch,
-  useEnergyOverviewIdleGate,
+  useScreenPrefetchGate,
 } from './use-after-idle';
 import { getDhoSpaceContextPath } from './get-dho-space-context-path';
 import { HYPHA_SPACE_SWITCH_LINK_ATTR } from './main-column-scroll';
@@ -461,7 +461,7 @@ export function AiLeftPanel({
   const matrix = useMatrix();
   const params = useParams<{ id?: string; lang?: string }>();
   const pathname = usePathname();
-  const prefetchNav = useEnergyOverviewIdleGate();
+  const prefetchNav = useScreenPrefetchGate();
   const isOnboardingPath = isInteractiveCreatePath(pathname);
   const [onboardingContext, setOnboardingContext] = useState<
     OnboardingConversationContext | undefined

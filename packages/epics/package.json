@@ -94,6 +94,7 @@
     "./user-space-state": "./src/spaces/user-space-state.ts",
     "./signup-flow": "./src/people/components/signup-flow.tsx",
     "./energy-gate": "./src/common/use-after-idle.ts",
+    "./screen-prefetch": "./src/common/screen-prefetch.ts",
     "./human-right-panel": "./src/common/human-right-panel.tsx",
     "./action-capabilities": "./src/common/action-capabilities.tsx",
     "./explore-spaces": "./src/spaces/components/explore-spaces.tsx",

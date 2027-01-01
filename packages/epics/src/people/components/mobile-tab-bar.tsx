@@ -45,7 +45,7 @@ import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-fro
 import { useAppLayoutMode } from '../../common/use-app-layout-mode';
 import {
   toScreenLinkPrefetch,
-  useEnergyOverviewIdleGate,
+  useScreenPrefetchGate,
 } from '../../common/use-after-idle';
 import {
   buildSpaceSectionNavItems,
@@ -133,7 +133,7 @@ export function MobileTabBar({
   const tSelectNavigation = useTranslations('SelectNavigationAction');
   const tSpaces = useTranslations('Spaces');
   const pathname = usePathname() ?? '';
-  const prefetchNav = useEnergyOverviewIdleGate();
+  const prefetchNav = useScreenPrefetchGate();
   const params = useParams<{ lang?: string }>();
   const lang = (typeof params.lang === 'string' ? params.lang : 'en') as Locale;
   const { person } = useMe();

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 
 import { useEnergySevenDaySettled } from './energy-seven-day-settled';
 import { isEnergyTabPath } from './get-active-tab-from-path';
+import { useScreenPrefetchAllowed } from './screen-prefetch';
 
 /**
  * When `wait` is true, stays false until the first paint plus idle (or
@@ -75,6 +76,18 @@ export function useEnergyOverviewIdleGate(): boolean {
   if (!pathname) return false;
   if (!isEnergyTabPath(pathname)) return true;
   return sevenDaySettled;
+}
+
+/**
+ * Gate for links that prefetch a whole screen (`toScreenLinkPrefetch`,
+ * `toLinkPrefetch`). The energy rule above, and the app-wide one: not before
+ * the document has loaded and gone idle, and not on a slow or data-saving
+ * connection (`screen-prefetch.ts`).
+ */
+export function useScreenPrefetchGate(): boolean {
+  const energyReady = useEnergyOverviewIdleGate();
+  const allowed = useScreenPrefetchAllowed();
+  return energyReady && allowed;
 }
 
 /** Drop a SWR key while the energy route is still waiting on 7d. */
