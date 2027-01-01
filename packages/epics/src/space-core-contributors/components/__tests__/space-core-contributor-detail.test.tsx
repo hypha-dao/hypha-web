@@ -524,3 +524,46 @@ describe('SpaceCoreContributorDetail time commitment', () => {
     ).toBeNull();
   });
 });
+
+describe('SpaceCoreContributorDetail optional compensation', () => {
+  const PERIOD = 'core-contributor-compensation-period';
+  const COMPENSATION = 'core-contributor-compensation';
+
+  it('shows no compensation rows for a role that states neither, and still shows the role', () => {
+    current.detail = detailWith([
+      { ...active, compensationPeriod: null, payouts: [] },
+    ]);
+    const { container } = render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    expect(screen.queryAllByTestId(PERIOD)).toHaveLength(0);
+    expect(screen.queryAllByTestId(COMPENSATION)).toHaveLength(0);
+    // The test translator returns the key: neither label is on the page.
+    expect(screen.queryByText('compensationPeriod')).toBeNull();
+    expect(screen.queryByText('compensation')).toBeNull();
+    expect(container.textContent).not.toMatch(/undefined|null|periods\./);
+    expect(screen.getByText('Lead weekly calls')).toBeTruthy();
+    expect(screen.getAllByText('Community steward').length).toBeGreaterThan(0);
+  });
+
+  it('shows the rows only on the roles that state them when roles sit together', () => {
+    current.detail = detailWith([
+      { ...active, compensationPeriod: null, payouts: [] },
+      expired,
+    ]);
+    render(
+      <SpaceCoreContributorDetail spaceSlug="vault-test" personSlug="ada" />,
+    );
+
+    const periods = screen.getAllByTestId(PERIOD);
+    const compensations = screen.getAllByTestId(COMPENSATION);
+    expect(periods).toHaveLength(1);
+    expect(compensations).toHaveLength(1);
+    const history = screen.getByTestId('core-contributor-role-history');
+    expect(history.contains(periods[0]!)).toBe(true);
+    expect(history.contains(compensations[0]!)).toBe(true);
+    expect(within(compensations[0]!).getByText('200 USDC')).toBeTruthy();
+    expect(within(periods[0]!).getByText('periods.month')).toBeTruthy();
+  });
+});

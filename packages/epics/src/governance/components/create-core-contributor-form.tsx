@@ -89,7 +89,8 @@ export const CreateCoreContributorForm = ({
       durationUnit: 'months',
       // No default: the member states the time commitment themselves.
       timeCommitmentPercent: undefined,
-      compensationPeriod: 'month',
+      // Optional, so no default: the member picks a period or leaves it empty.
+      compensationPeriod: undefined,
       payouts: [
         {
           amount: '',
@@ -154,6 +155,8 @@ export const CreateCoreContributorForm = ({
       spaceId: spaceId as number,
       web3SpaceId: typeof web3SpaceId === 'number' ? web3SpaceId : undefined,
       ...parsed.data,
+      // Optional, so named here: the spread alone would keep the form's raw text.
+      compensationPeriod: parsed.data.compensationPeriod,
       payouts: parsed.data.payouts.map(({ amount, token }) => ({
         amount: String(amount ?? '0'),
         token: token ?? '',
