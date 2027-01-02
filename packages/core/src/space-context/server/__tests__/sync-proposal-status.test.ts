@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 const listSpaceContextSections = vi.hoisted(() => vi.fn());
-const findSpaceBySlug = vi.hoisted(() => vi.fn());
+const findSpaceShellBySlug = vi.hoisted(() => vi.fn());
 const fetchProposalOutcomeSetsForSpace = vi.hoisted(() => vi.fn());
 const ratifySpaceContextSectionsByDocumentId = vi.hoisted(() => vi.fn());
 const revertSpaceContextSectionsByDocumentId = vi.hoisted(() => vi.fn());
@@ -13,7 +13,7 @@ const restoreSpaceContextSectionsAfterWithdrawnProposal = vi.hoisted(() =>
 const restoreOrphanProposedSpaceContextSections = vi.hoisted(() => vi.fn());
 
 vi.mock('../queries', () => ({ listSpaceContextSections }));
-vi.mock('../../../space/server/queries', () => ({ findSpaceBySlug }));
+vi.mock('../../../space/server/queries', () => ({ findSpaceShellBySlug }));
 vi.mock('../../../governance/server/resolve-document-proposal-status', () => ({
   fetchProposalOutcomeSetsForSpace,
 }));
@@ -59,7 +59,7 @@ function proposedSection(
 describe('syncSpaceContextProposalStatuses', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    findSpaceBySlug.mockResolvedValue({
+    findSpaceShellBySlug.mockResolvedValue({
       id: 95,
       slug: 'hypha-platform',
       web3SpaceId: 241,

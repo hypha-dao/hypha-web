@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getOrder } from '@hypha-platform/core/client';
 import {
   findAllDocumentsBySpaceSlug,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { checkSpaceAccess } from '@web/utils/check-space-access';
@@ -15,7 +15,7 @@ export async function GET(
   const { spaceSlug } = await params;
 
   try {
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

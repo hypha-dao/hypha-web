@@ -18,7 +18,7 @@ import { HYPHA_ROOM_TYPES } from '../../matrix/room-types';
 import { resolvePersonMatrixUserId } from '../../matrix/server/person-matrix-user-id';
 import {
   checkSpaceAccessForSpace,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   updateSpaceBySlug,
 } from '../../space/server';
 import type { DatabaseInstance } from '../../server';
@@ -130,7 +130,7 @@ export async function sendHumanChatMessageForSpace(
   }
   const { accessToken, matrixUserId } = identity;
 
-  const host = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const host = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!host) {
     return { ok: false, error: `Space "${spaceSlug}" was not found.` };
   }

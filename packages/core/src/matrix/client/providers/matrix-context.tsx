@@ -87,3 +87,36 @@ export function useMatrix(): MatrixContextType {
   useSyncExternalStore(subscribe, getVersion, getVersion);
   return matrixApi as unknown as MatrixContextType;
 }
+
+/**
+ * A screen that shows chat is open (Messages, a discussion under a
+ * proposal). The chat session normally stays out of the way for a short
+ * moment after a sign-in; a screen that needs it asks for it here, and it
+ * starts at once. Asked once, it stays asked for the life of the document.
+ */
+let engineDemanded = false;
+const demandListeners = new Set<() => void>();
+
+export function requestMatrixEngine() {
+  if (engineDemanded) return;
+  engineDemanded = true;
+  demandListeners.forEach((listener) => listener());
+}
+
+function subscribeDemand(listener: () => void) {
+  demandListeners.add(listener);
+  return () => demandListeners.delete(listener);
+}
+
+const readDemand = () => engineDemanded;
+const noDemandOnServer = () => false;
+
+/** True once a screen that shows chat has asked for the session. */
+export function useMatrixEngineDemanded(): boolean {
+  return useSyncExternalStore(subscribeDemand, readDemand, noDemandOnServer);
+}
+
+export function resetMatrixEngineDemandForTests() {
+  engineDemanded = false;
+  demandListeners.clear();
+}

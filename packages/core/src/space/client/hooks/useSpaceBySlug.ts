@@ -4,6 +4,7 @@ import type { Space } from '../../types';
 import React from 'react';
 import useSWR from 'swr';
 import { fetchJson } from '../../../common/fetch-json';
+import { spaceBySlugKey } from '../../../common/swr-keys';
 
 type UseSpaceBySlugReturn = {
   space?: Space;
@@ -11,10 +12,7 @@ type UseSpaceBySlugReturn = {
 };
 
 export const useSpaceBySlug = (spaceSlug: string): UseSpaceBySlugReturn => {
-  const endpoint = React.useMemo(
-    () => `/api/v1/spaces/${spaceSlug}`,
-    [spaceSlug],
-  );
+  const endpoint = React.useMemo(() => spaceBySlugKey(spaceSlug), [spaceSlug]);
   const { data: space, isLoading } = useSWR(
     spaceSlug ? endpoint : null,
     (endpoint) => fetchJson<Space>(endpoint, undefined, 'space'),

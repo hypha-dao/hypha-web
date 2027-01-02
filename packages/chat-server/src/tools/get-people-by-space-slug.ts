@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   checkSpaceAccessForSpace,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getSpaceMembersRoster,
   serializeSpaceMembersRosterDatesForJson,
 } from '@hypha-platform/core/server';
@@ -51,7 +51,7 @@ export function createGetPeopleBySpaceSlugTool(authToken: string) {
       }
 
       try {
-        const host = await findSpaceBySlug({ slug: safe }, { db });
+        const host = await findSpaceShellBySlug({ slug: safe }, { db });
         if (!host) {
           return {
             found: false,

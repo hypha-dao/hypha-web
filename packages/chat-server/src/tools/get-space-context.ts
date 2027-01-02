@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   checkSpaceAccessForSpace,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   listSpaceContextSections,
   toSpaceContextSectionOutput,
 } from '@hypha-platform/core/server';
@@ -29,7 +29,7 @@ export function createGetSpaceContextTool(authToken: string): ChatRouteTool {
         return { found: false, error: 'Invalid space slug format' };
       }
       try {
-        const host = await findSpaceBySlug({ slug: spaceSlug }, { db });
+        const host = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
         if (!host) {
           return {
             found: false,

@@ -3,7 +3,7 @@ import { DEFAULT_BANK_PROVIDER } from '../../banking/constants';
 import { findBankCustomerBySpaceAndProvider } from '../../banking/server/queries';
 import {
   checkSpaceSlugExists,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '../../space/server/queries';
 import { HYPHA_PLATFORM_SLUGS } from '../platform';
 
@@ -32,7 +32,7 @@ export async function loadInvestorPortalContext({
     if (!found.exists || found.spaceId == null) continue;
 
     if (!space) {
-      const record = await findSpaceBySlug({ slug }, { db });
+      const record = await findSpaceShellBySlug({ slug }, { db });
       if (record) {
         space = {
           title: record.title,

@@ -1,6 +1,8 @@
 'use client';
 
 import { POLL } from '@hypha-platform/core/poll';
+import { forgetSharedGets, sharedGet } from '@hypha-platform/core/shared-get';
+import { spaceEnergyEndpoint } from '@hypha-platform/core/swr-keys';
 import React from 'react';
 import useSWR from 'swr';
 import { useAuthentication } from '@hypha-platform/authentication';
@@ -106,26 +108,36 @@ export const useSpaceEnergy = (spaceSlug: string | undefined) => {
   const endpoint = React.useMemo(
     () =>
       !isAuthLoading && spaceSlug?.trim()
-        ? `/api/v1/spaces/${encodeURIComponent(spaceSlug)}/energy`
+        ? spaceEnergyEndpoint(spaceSlug)
         : null,
     [isAuthLoading, spaceSlug],
   );
 
   const { data, isLoading, mutate, error } = useSWR(
-    endpoint ? [endpoint] : null,
+    // `spaceEnergyKey`: the entry the warm-up in `PrefetchMainTabs` writes.
+    endpoint ? ([endpoint] as const) : null,
     async ([path]) => {
       const token = await getAccessToken();
-      const headers: HeadersInit = { 'Content-Type': 'application/json' };
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
       if (token) {
         headers.Authorization = `Bearer ${token}`;
       }
-      const response = await fetch(path, { headers });
-      if (!response.ok) {
-        throw new Error(
-          `Failed to fetch space energy data: ${response.status}`,
-        );
+      // A warm-up of this same URL with this same token may be on its way
+      // (the person opened the space while it ran): its answer is taken
+      // instead of asking again. If that request failed, this one asks for
+      // itself: a failed warm-up must not become the screen's error.
+      let outcome = await sharedGet(path, headers);
+      if (outcome.joined && outcome.kind !== 'ok') {
+        forgetSharedGets((url) => url === path);
+        outcome = await sharedGet(path, headers);
       }
-      return (await response.json()) as SpaceEnergyResponse;
+      if (outcome.kind === 'threw') throw outcome.error;
+      if (outcome.kind === 'http-error') {
+        throw new Error(`Failed to fetch space energy data: ${outcome.status}`);
+      }
+      return outcome.data as SpaceEnergyResponse;
     },
     {
       refreshInterval: POLL.BACKGROUND,
@@ -133,10 +145,20 @@ export const useSpaceEnergy = (spaceSlug: string | undefined) => {
     },
   );
 
+  // A refresh asked for by the screen (after a change) is a request of its
+  // own: it never takes the answer of one sent before the change.
+  const refresh = React.useCallback<typeof mutate>(
+    (...args) => {
+      if (endpoint) forgetSharedGets((url) => url === endpoint);
+      return mutate(...args);
+    },
+    [mutate, endpoint],
+  );
+
   return {
     data,
     isLoading,
     error,
-    refresh: mutate,
+    refresh,
   };
 };

@@ -4,7 +4,7 @@ import { ConnectedSpaceMemberAsideGuard } from '@web/components/connected-space-
 import { Locale } from '@hypha-platform/i18n';
 import {
   findCoherenceById,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { notFound } from 'next/navigation';
@@ -25,7 +25,7 @@ export default async function NewScheduledItemPage({
   const { lang, id } = await params;
   const query = await searchParams;
 
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
   if (!spaceFromDb) notFound();
 
   const draftRange = parseScheduledItemDraftFromSearch(query);

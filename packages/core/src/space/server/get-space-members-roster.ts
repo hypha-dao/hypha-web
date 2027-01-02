@@ -13,7 +13,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { findAllEvents } from '../../events/server/queries';
 import { readPrimaryOrientations } from '../../people/server/primary-orientation-column';
 import { personColumns } from '../../people/server/queries';
-import { findSpaceBySlug } from './queries';
+import { findSpaceShellBySlug } from './queries';
 import type { DbConfig } from '../../server';
 import {
   appendPersonEntries,
@@ -125,7 +125,7 @@ export async function computeSpaceMemberEntries(
     }
 > {
   const asOf = new Date().toISOString();
-  const host = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const host = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!host) {
     return { found: false };
   }

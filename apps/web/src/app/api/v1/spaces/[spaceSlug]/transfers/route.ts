@@ -12,7 +12,7 @@ import {
   getEnergyCommunityTokenAddresses,
 } from '@hypha-platform/core/client';
 import {
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getTransfersByAddress,
   getMintTransfersByTokens,
   findSpaceByAddresses,
@@ -55,7 +55,7 @@ export async function GET(
     );
 
   try {
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space || !canConvertToBigInt(space.web3SpaceId)) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

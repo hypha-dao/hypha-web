@@ -1,7 +1,7 @@
 import { inArray } from 'drizzle-orm';
 import { documents } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import { fetchProposalOutcomeSetsForSpace } from '../../governance/server/resolve-document-proposal-status';
 import { compassProposalVoteOutcome } from '../sections';
 import { listSpaceContextSections } from './queries';
@@ -24,7 +24,7 @@ export async function syncSpaceContextProposalStatuses(
   const overview = await listSpaceContextSections({ spaceSlug }, { db });
   if (!overview) return null;
 
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   const spaceId = space?.id ?? overview.sections[0]?.spaceId;
   let changed = false;
   if (spaceId != null) {

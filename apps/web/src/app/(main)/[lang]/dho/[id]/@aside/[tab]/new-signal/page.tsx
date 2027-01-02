@@ -6,7 +6,7 @@ import { Locale } from '@hypha-platform/i18n';
 import {
   COHERENCE_SIGNAL_TYPES,
   COHERENCE_TAGS,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { notFound } from 'next/navigation';
@@ -41,7 +41,7 @@ export default async function NewSignalPage({
     sharedWithNetwork,
   } = await searchParams;
 
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
 
   if (!spaceFromDb) notFound();
 

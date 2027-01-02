@@ -3,7 +3,7 @@ import {
   ProposalOverlayShell,
 } from '@hypha-platform/epics';
 import { Locale } from '@hypha-platform/i18n';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
+import { findSpaceShellBySlug } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { notFound } from 'next/navigation';
 import { ConnectedSpaceMemberAsideGuard } from '@web/components/connected-space-member-aside-guard';
@@ -17,7 +17,7 @@ export default async function NewMemoryPage({ params }: PageProps) {
   const { lang, id } = await params;
   const tCoherence = await getTranslations('CoherenceTab');
 
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
   if (!spaceFromDb) notFound();
 
   const successfulUrl = `/${lang}/dho/${id}/memory`;

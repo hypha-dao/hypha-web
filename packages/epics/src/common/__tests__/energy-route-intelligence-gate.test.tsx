@@ -187,7 +187,8 @@ const SWR_CALLERS = [
   'packages/epics/src/people/components/mobile-tab-bar.tsx',
   'packages/epics/src/people/components/mobile-spaces-subnav.tsx',
   // Sign-in landing → last space, else first membership (rootEntryPath).
-  'packages/epics/src/people/components/button-profile.connected.tsx',
+  // It moved out of button-profile.connected.tsx, which the layout mounts twice.
+  'packages/epics/src/people/components/post-login-controller.tsx',
   // Focus/Expanded layout switch → last visited space (spacesTabHref).
   'packages/epics/src/common/layout-context-switch.tsx',
   // App root → last space, else first membership (membershipSlugs).
@@ -218,6 +219,11 @@ const TEST_AND_DOCS_ALLOWLIST = [
   'packages/epics/src/common/__tests__/use-after-idle.test.tsx',
   'packages/epics/src/common/__tests__/member-intelligence-swr.test.ts',
   'packages/epics/src/common/__tests__/network-quick-create-cancel.test.tsx',
+  // The hold after a sign-in, with `fetch` stubbed.
+  'packages/epics/src/common/__tests__/post-login-work.test.tsx',
+  // The redirect after a sign-in mocks the hook; it does not fetch intelligence.
+  'packages/epics/src/people/components/__tests__/post-login-redirect.test.tsx',
+  'packages/epics/src/people/components/__tests__/post-login-controller.test.tsx',
   // Phone layout lock mocks the hook; it does not fetch intelligence.
   'packages/epics/src/common/__tests__/phone-layout-lock.test.tsx',
   'packages/epics/src/common/__tests__/ai-panel-header-next-image.test.ts',

@@ -33,7 +33,7 @@ import {
   replaceExpiredQuestDraftRoomClaim,
   replaceExpiredQuestRoomClaim,
 } from './link-quest-room';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import { questDraftVisibleToViewer } from './drafts';
 
 export type EnsureQuestRoomResult =
@@ -214,7 +214,7 @@ export async function ensureQuestRoom(
   },
   { db }: { db: DatabaseInstance },
 ): Promise<EnsureQuestRoomResult> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return { ok: false, reason: 'not_found' };
 
   const [quest] = await db
@@ -368,7 +368,7 @@ export async function ensureQuestDraftRoom(
   },
   { db }: { db: DatabaseInstance },
 ): Promise<EnsureQuestRoomResult> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return { ok: false, reason: 'not_found' };
 
   const [draft] = await db
@@ -481,7 +481,7 @@ export async function openQuestDiscussionRoom(
     { db },
   );
   if (!room.ok) return room;
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return room;
   const [quest] = await db
     .select({
@@ -524,7 +524,7 @@ export async function openQuestDraftDiscussionRoom(
   }: { spaceSlug: string; draftId: number; actorPersonId?: number },
   { db }: { db: DatabaseInstance },
 ): Promise<EnsureQuestRoomResult> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return { ok: false, reason: 'not_found' };
   const [draft] = await db
     .select({

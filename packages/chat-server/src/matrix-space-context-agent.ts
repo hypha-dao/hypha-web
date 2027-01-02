@@ -8,7 +8,7 @@ import {
   detectSpaceContextAgentIntent,
   isSandboxOrThrowawaySpace,
   extractSharedSourceUrls,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getAppBaseUrl,
   getSpaceContextSection,
   officialSectionMarkdown,
@@ -148,7 +148,7 @@ export async function writeSpaceContextAgentReply({
   if (!auth.authorized) return null;
 
   const [space, detail] = await Promise.all([
-    findSpaceBySlug({ slug: spaceSlug }, { db }),
+    findSpaceShellBySlug({ slug: spaceSlug }, { db }),
     getSpaceContextSection({ spaceSlug, sectionKey }, { db }),
   ]);
   if (!space || !detail) return null;

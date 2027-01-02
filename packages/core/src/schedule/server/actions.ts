@@ -3,7 +3,7 @@
 import { db } from '@hypha-platform/storage-postgres';
 import { authorizeSpacePanelInteraction } from '../../space/server/authorize-space-panel-interaction';
 import { findSelf } from '../../people/server/queries';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import { getDb } from '../../common/server/get-db';
 import {
   createScheduledItem,
@@ -56,7 +56,7 @@ export async function createScheduledItemAction(
   }
 
   const space = spaceSlug?.trim()
-    ? await findSpaceBySlug({ slug: spaceSlug.trim() }, { db })
+    ? await findSpaceShellBySlug({ slug: spaceSlug.trim() }, { db })
     : null;
   if (space && validated.spaceId !== space.id) {
     throw new Error('Scheduled item space does not match the requested space');
@@ -117,7 +117,7 @@ export async function updateScheduledItemAction(
   }
 
   const space = spaceSlug?.trim()
-    ? await findSpaceBySlug({ slug: spaceSlug.trim() }, { db })
+    ? await findSpaceShellBySlug({ slug: spaceSlug.trim() }, { db })
     : null;
   if (space && existing.spaceId !== space.id) {
     throw new Error('Scheduled item not found in this space');
@@ -182,7 +182,7 @@ export async function deleteScheduledItemAction(
   }
 
   const space = spaceSlug?.trim()
-    ? await findSpaceBySlug({ slug: spaceSlug.trim() }, { db })
+    ? await findSpaceShellBySlug({ slug: spaceSlug.trim() }, { db })
     : null;
   if (space && existing.spaceId !== space.id) {
     throw new Error('Scheduled item not found in this space');

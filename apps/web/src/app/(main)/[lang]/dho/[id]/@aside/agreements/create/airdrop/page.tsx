@@ -5,7 +5,7 @@ import { Plugin } from '../../../../_components/plugins';
 import { notFound } from 'next/navigation';
 import { PATH_SELECT_CREATE_ACTION } from '@web/app/constants';
 import {
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   findPeopleBySpaceSlug,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -24,7 +24,7 @@ export default async function CreateAirdropPage({ params }: PageProps) {
   const { lang, id } = await params;
 
   // TODO: implement authorization
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
 
   if (!spaceFromDb) notFound();
 

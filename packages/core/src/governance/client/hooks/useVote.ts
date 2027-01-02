@@ -2,6 +2,7 @@
 
 import { useProposalVoting } from './useProposalVoting';
 import { useProposalEvents } from './useProposalEvents';
+import { useProposalActionActive } from './proposal-action-activity';
 import { useJoinSpaceProposalHandler } from '@hypha-platform/core/client';
 import { useCallback } from 'react';
 
@@ -33,7 +34,13 @@ export const useVote = ({
     [proposalId, handleJoinSpaceExecutedProposal],
   );
 
+  // The five chain watchers only run while this person acts on the proposal
+  // (vote, expiry check, withdrawal) and for a bounded window after: reading a
+  // proposal polls nothing.
+  const watchEvents = useProposalActionActive(proposalId);
+
   const { isDeletingToken, isUpdatingToken } = useProposalEvents({
+    enabled: watchEvents,
     documentId,
     proposalId,
     tokenSymbol,

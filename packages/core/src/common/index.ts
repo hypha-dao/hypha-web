@@ -6,3 +6,5 @@ export * from './fetch-json';
 export * from './stale-deployment';
 export * from './stale-deployment-client';
 export * from './poll-intervals';
+export * from './swr-keys';
+export * from './shared-get';

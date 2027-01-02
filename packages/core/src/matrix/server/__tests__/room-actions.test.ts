@@ -106,7 +106,7 @@ const SPACES = [ROOT, SUB, OTHER];
 
 vi.mock('../../../space/server/queries', () => ({
   findSpaceById: vi.fn(async ({ id }) => SPACES.find((s) => s.id === id)),
-  findSpaceBySlug: vi.fn(
+  findSpaceShellBySlug: vi.fn(
     async ({ slug }) => SPACES.find((s) => s.slug === slug) ?? null,
   ),
   findAllOrganizationSpacesForNodeById: vi.fn(async () => SPACES),

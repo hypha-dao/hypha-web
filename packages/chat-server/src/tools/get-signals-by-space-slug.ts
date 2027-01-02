@@ -4,7 +4,7 @@ import {
   COHERENCE_TYPES,
   checkSpaceAccessForSpace,
   findAllCoherences,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { canConvertToBigInt } from '@hypha-platform/ui-utils';
@@ -56,7 +56,7 @@ export function createGetSignalsBySpaceSlugTool(authToken: string) {
       }
 
       try {
-        const host = await findSpaceBySlug({ slug: safe }, { db });
+        const host = await findSpaceShellBySlug({ slug: safe }, { db });
         if (!host) {
           return {
             found: false,

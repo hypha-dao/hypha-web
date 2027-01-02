@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
-  findSpaceBySlug: vi.fn(),
+  findSpaceShellBySlug: vi.fn(),
   syncSpaceCoreContributorProposalStatuses: vi.fn(),
   listSpaceCoreContributorLatestUpdateTimes: vi.fn(),
   checkSpaceAccess: vi.fn(),
@@ -12,7 +12,7 @@ const db = { name: 'core-contributors-db' };
 
 vi.mock('@hypha-platform/core/server', () => ({
   connectionFor: () => db,
-  findSpaceBySlug: mocks.findSpaceBySlug,
+  findSpaceShellBySlug: mocks.findSpaceShellBySlug,
   syncSpaceCoreContributorProposalStatuses:
     mocks.syncSpaceCoreContributorProposalStatuses,
   listSpaceCoreContributorLatestUpdateTimes:
@@ -37,7 +37,7 @@ const contributors = [
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.findSpaceBySlug.mockResolvedValue({ id: 5, web3SpaceId: 42 });
+  mocks.findSpaceShellBySlug.mockResolvedValue({ id: 5, web3SpaceId: 42 });
   mocks.checkSpaceAccess.mockResolvedValue({ hasAccess: true });
   mocks.syncSpaceCoreContributorProposalStatuses.mockResolvedValue({
     spaceSlug: 'garden',
@@ -100,7 +100,7 @@ describe('GET space core contributors', () => {
   });
 
   it('is a 404 that reads no updates when the space does not exist', async () => {
-    mocks.findSpaceBySlug.mockResolvedValue(null);
+    mocks.findSpaceShellBySlug.mockResolvedValue(null);
 
     const res = await get();
 

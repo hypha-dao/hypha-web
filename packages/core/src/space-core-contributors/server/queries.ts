@@ -9,7 +9,7 @@ import {
 } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
 import { originViewFromColumns } from '../../origin';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import {
   isCoreContributorCompensationPeriod,
   isCoreContributorDurationUnit,
@@ -174,7 +174,7 @@ export async function listSpaceCoreContributors(
   { spaceSlug }: { spaceSlug: string },
   { db }: DbConfig,
 ): Promise<SpaceCoreContributorsOverview | null> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return null;
 
   const rows = await db

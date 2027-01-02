@@ -35,7 +35,7 @@ vi.mock('../../../matrix/server/person-matrix-user-id', () => ({
 }));
 vi.mock('../../../space/server', () => ({
   checkSpaceAccessForSpace: vi.fn(async () => ({ hasAccess: true })),
-  findSpaceBySlug: vi.fn(async () => ({
+  findSpaceShellBySlug: vi.fn(async () => ({
     id: SPACE_ID,
     slug: 'roofers',
     chatRoomId: '!space:hs',
@@ -53,7 +53,7 @@ import { decideRoomJoin } from '../../../matrix/server/room-access';
 import { matrixSendTextMessage } from '../../../matrix/server/matrix-http-client';
 import { resolvePersonMatrixUserId } from '../../../matrix/server/person-matrix-user-id';
 import { authorizeSpacePanelInteraction } from '../../../space/server/authorize-space-panel-interaction';
-import { findSpaceBySlug, updateSpaceBySlug } from '../../../space/server';
+import { findSpaceShellBySlug, updateSpaceBySlug } from '../../../space/server';
 import { sendHumanChatMessageForSpace } from '../send-human-chat-message';
 import type { DatabaseInstance } from '../../../server';
 
@@ -112,11 +112,11 @@ describe('assistant send to a signal discussion (#2837)', () => {
   });
 
   it('makes no space room for someone who is not a member', async () => {
-    vi.mocked(findSpaceBySlug).mockResolvedValueOnce({
+    vi.mocked(findSpaceShellBySlug).mockResolvedValueOnce({
       id: SPACE_ID,
       slug: 'roofers',
       chatRoomId: null,
-    } as unknown as Awaited<ReturnType<typeof findSpaceBySlug>>);
+    } as unknown as Awaited<ReturnType<typeof findSpaceShellBySlug>>);
     vi.mocked(authorizeSpacePanelInteraction).mockResolvedValueOnce({
       authorized: false,
       message: 'no',

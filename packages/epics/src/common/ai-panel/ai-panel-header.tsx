@@ -1,6 +1,7 @@
 'use client';
 
 import useSWR from 'swr';
+import { allSpacesKey } from '@hypha-platform/core/swr-keys';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronsUpDown, PanelLeftClose } from 'lucide-react';
 import {
@@ -96,8 +97,9 @@ export function AiPanelHeader({
     // spaces of the signed-in member. A visitor has none and cannot open the
     // menu, so the list is not loaded for them: the title falls back to
     // `activeSpaces` as it already did while this request was in flight.
-    person?.address ? '/api/v1/spaces?parentOnly=false' : null,
-    async (url: string) => {
+    // The key every reader of this list shares: one request for all of them.
+    person?.address ? allSpacesKey() : null,
+    async ([url]) => {
       const response = await fetch(url, {
         headers: { Accept: 'application/json' },
       });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   daoProposalsImplementationConfig,
   daoSpaceFactoryImplementationConfig,
@@ -28,6 +28,7 @@ export const useProposalEvents = ({
   proposalId,
   tokenSymbol,
   authToken,
+  enabled = true,
   onProposalExecuted,
   onProposalRejected,
   onProposalCreated,
@@ -36,6 +37,12 @@ export const useProposalEvents = ({
   proposalId?: number | null;
   tokenSymbol?: string | null;
   authToken?: string | null;
+  /**
+   * Whether the chain watchers run. Each one polls the RPC for as long as it
+   * is mounted, so a caller that only needs them around an action (see
+   * `useVote`) turns them off the rest of the time. Default: on.
+   */
+  enabled?: boolean;
   onProposalExecuted?: (transactionHash: string) => Promise<void>;
   onProposalRejected?: () => Promise<void>;
   onProposalCreated?: (params: OnProposalCreatedInput) => Promise<void>;
@@ -199,8 +206,33 @@ export const useProposalEvents = ({
     [onProposalCreated],
   );
 
+  // The watchers read the current ids and handlers through this ref, so a new
+  // token, a loaded document or a re-created callback does not tear all five
+  // down and start them again.
+  const latest = useRef({
+    documentId,
+    proposalId,
+    handleProposalExecuted,
+    handleProposalRejected,
+    handleProposalCreated,
+    createEvent,
+  });
+  latest.current = {
+    documentId,
+    proposalId,
+    handleProposalExecuted,
+    handleProposalRejected,
+    handleProposalCreated,
+    createEvent,
+  };
+
+  const hasAuthToken = Boolean(authToken);
+  // A watcher polls the RPC about once a second. Without a callback the
+  // ProposalCreated one has nothing to call (the vote page passes none).
+  const watchesProposalCreated = Boolean(onProposalCreated);
+
   useEffect(() => {
-    if (!authToken) {
+    if (!hasAuthToken || !enabled) {
       return;
     }
 
@@ -209,10 +241,16 @@ export const useProposalEvents = ({
       abi: daoProposalsImplementationConfig.abi,
       eventName: 'ProposalExecuted',
       onLogs: async (logs) => {
-        if (!documentId || !proposalId) {
-          return;
-        }
         for (const log of logs) {
+          const {
+            documentId,
+            proposalId,
+            handleProposalExecuted,
+            createEvent,
+          } = latest.current;
+          if (!documentId || !proposalId) {
+            return;
+          }
           try {
             const eventProposalId = log.args.proposalId;
             if (eventProposalId === BigInt(proposalId)) {
@@ -239,10 +277,16 @@ export const useProposalEvents = ({
       abi: daoProposalsImplementationConfig.abi,
       eventName: 'ProposalRejected',
       onLogs: async (logs) => {
-        if (!documentId || !proposalId) {
-          return;
-        }
         for (const log of logs) {
+          const {
+            documentId,
+            proposalId,
+            handleProposalRejected,
+            createEvent,
+          } = latest.current;
+          if (!documentId || !proposalId) {
+            return;
+          }
           try {
             const eventProposalId = log.args.proposalId;
             if (eventProposalId === BigInt(proposalId)) {
@@ -269,10 +313,16 @@ export const useProposalEvents = ({
       abi: daoProposalsImplementationConfig.abi,
       eventName: 'ProposalExpired',
       onLogs: async (logs) => {
-        if (!documentId || !proposalId) {
-          return;
-        }
         for (const log of logs) {
+          const {
+            documentId,
+            proposalId,
+            handleProposalRejected,
+            createEvent,
+          } = latest.current;
+          if (!documentId || !proposalId) {
+            return;
+          }
           try {
             const eventProposalId = log.args.proposalId;
             if (eventProposalId === BigInt(proposalId)) {
@@ -316,34 +366,36 @@ export const useProposalEvents = ({
       },
     });
 
-    const unwatchProposalCreated = publicClient.watchContractEvent({
-      address: daoProposalsImplementationConfig.address[chainId],
-      abi: daoProposalsImplementationConfig.abi,
-      eventName: 'ProposalCreated',
-      onLogs: async (logs) => {
-        for (const log of logs) {
-          try {
-            const {
-              creator,
-              proposalId: web3ProposalId,
-              spaceId: web3SpaceId,
-            } = log.args;
-            if (creator && web3ProposalId && web3SpaceId) {
-              await handleProposalCreated({
-                creator,
-                web3ProposalId,
-                web3SpaceId,
-              });
+    const unwatchProposalCreated = !watchesProposalCreated
+      ? () => undefined
+      : publicClient.watchContractEvent({
+          address: daoProposalsImplementationConfig.address[chainId],
+          abi: daoProposalsImplementationConfig.abi,
+          eventName: 'ProposalCreated',
+          onLogs: async (logs) => {
+            for (const log of logs) {
+              try {
+                const {
+                  creator,
+                  proposalId: web3ProposalId,
+                  spaceId: web3SpaceId,
+                } = log.args;
+                if (creator && web3ProposalId && web3SpaceId) {
+                  await latest.current.handleProposalCreated({
+                    creator,
+                    web3ProposalId,
+                    web3SpaceId,
+                  });
+                }
+              } catch (error) {
+                console.error('Error handling ProposalCreated event:', error);
+              }
             }
-          } catch (error) {
-            console.error('Error handling ProposalCreated event:', error);
-          }
-        }
-      },
-      onError: (error) => {
-        console.error('Error watching ProposalCreated event:', error);
-      },
-    });
+          },
+          onError: (error) => {
+            console.error('Error watching ProposalCreated event:', error);
+          },
+        });
 
     return () => {
       unwatchExecuted();
@@ -352,7 +404,7 @@ export const useProposalEvents = ({
       unwatchMemberJoined();
       unwatchProposalCreated();
     };
-  }, [documentId, proposalId, tokenSymbol, authToken]);
+  }, [hasAuthToken, enabled, watchesProposalCreated]);
 
   useEffect(() => {
     if (

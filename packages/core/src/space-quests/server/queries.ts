@@ -17,7 +17,7 @@ import {
 import { listQuestTasksForQuest } from './task-queries';
 import type { DbConfig } from '../../common/server/types';
 import { originViewFromColumns } from '../../origin';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import { storedQuestChatRoomId } from '../quest-room-id';
 import {
   isQuestHealthState,
@@ -348,7 +348,7 @@ export async function listSpaceQuests(
   { spaceSlug }: { spaceSlug: string },
   { db }: DbConfig,
 ): Promise<SpaceQuestsOverview | null> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return null;
 
   const rows = await db

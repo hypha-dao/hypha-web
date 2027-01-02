@@ -20,7 +20,7 @@ vi.mock('../link-quest-room', () => ({
   replaceDocumentChatRoom: vi.fn(),
 }));
 vi.mock('../../../space/server/queries', () => ({
-  findSpaceBySlug: vi.fn(async () => ({ id: 3, slug: 'sandbox' })),
+  findSpaceShellBySlug: vi.fn(async () => ({ id: 3, slug: 'sandbox' })),
 }));
 vi.mock('../../../matrix/server/person-matrix-user-id', () => ({
   resolvePersonMatrixUserId: vi.fn(),

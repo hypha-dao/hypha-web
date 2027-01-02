@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   checkSpaceAccessForSpace,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   ingestSpaceCallArtifacts,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -64,7 +64,7 @@ export function createIngestSpaceCallArtifactsTool(
       try {
         const safe = sanitizeSlug(parsed.data.space_slug);
         if (!safe) return { ok: false, error: 'Invalid space slug format' };
-        const targetSpace = await findSpaceBySlug({ slug: safe }, { db });
+        const targetSpace = await findSpaceShellBySlug({ slug: safe }, { db });
         if (!targetSpace) return { ok: false, error: 'Space not found' };
         const access = await checkSpaceAccessForSpace(targetSpace, authToken);
         if (!access.hasAccess) return { ok: false, error: access.message };

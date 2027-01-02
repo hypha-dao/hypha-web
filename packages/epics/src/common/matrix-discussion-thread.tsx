@@ -24,7 +24,6 @@ import {
   useMe,
   useSpaceBySlug,
   type HyphaRoomType,
-  type Person,
 } from '@hypha-platform/core/client';
 import { matrixMemberAvatarSquare } from './human-chat-panel/matrix-member-avatar';
 
@@ -59,37 +58,7 @@ import {
 import { buildSpaceRosterMentionCandidates } from './human-chat-panel/build-space-roster-mention-candidates';
 import { resolveSpaceDisplayLogoUrl } from '../spaces/utils/resolve-space-display-logo-url';
 import { useAgentRepliesEnabled } from './action-capabilities';
-
-async function loadSpaceMembers(
-  spaceSlug: string,
-  authToken: string | null,
-): Promise<Person[]> {
-  const headers: HeadersInit = {};
-  if (authToken) headers.Authorization = `Bearer ${authToken}`;
-  const people: Person[] = [];
-  const pageSize = 100;
-  for (let page = 1; page <= 20; page += 1) {
-    const response = await fetch(
-      `/api/v1/spaces/${encodeURIComponent(
-        spaceSlug,
-      )}/members?page=${page}&pageSize=${pageSize}`,
-      { headers },
-    );
-    if (!response.ok) break;
-    const body = (await response.json()) as {
-      persons?: {
-        data?: Person[];
-        pagination?: { pageCount?: number };
-      };
-    };
-    const batch = body.persons?.data ?? [];
-    people.push(...batch);
-    const pageCount = body.persons?.pagination?.pageCount;
-    if (batch.length < pageSize) break;
-    if (pageCount != null && page >= pageCount) break;
-  }
-  return people;
-}
+import { loadSpaceMembers } from './load-space-members';
 
 type PanelMessage = {
   id: string;

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   checkSpaceAccessForSpace,
   findAllSpaces,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getAllOrganizationSpacesForNodeById,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -396,7 +396,7 @@ export function createMcpNavigationTool(authToken: string) {
         const safeSourceSlug = sanitizeSlug(data.source_space_slug ?? '');
         const sourceSpace =
           safeSourceSlug && safeSourceSlug.length > 0
-            ? await findSpaceBySlug({ slug: safeSourceSlug }, { db })
+            ? await findSpaceShellBySlug({ slug: safeSourceSlug }, { db })
             : null;
         const sourceAccessible =
           sourceSpace != null
@@ -562,7 +562,7 @@ export function createMcpNavigationTool(authToken: string) {
         return { ok: false, error: 'Invalid or missing space_slug.' };
       }
 
-      const host = await findSpaceBySlug({ slug: safeSlug }, { db });
+      const host = await findSpaceShellBySlug({ slug: safeSlug }, { db });
       if (!host) {
         return { ok: false, error: `Space "${safeSlug}" was not found.` };
       }

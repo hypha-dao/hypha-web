@@ -1,4 +1,4 @@
-import { findSpaceBySlug } from '../../space/server';
+import { findSpaceShellBySlug } from '../../space/server';
 import { getAllOrganizationSpacesForNodeById } from '../../space/server/web3';
 import type { DbConfig } from '../../server';
 import { CreateCoherenceInput } from '../types';
@@ -86,7 +86,7 @@ export async function createSignalInSpace(
     priority,
     tags,
   }: {
-    host: NonNullable<Awaited<ReturnType<typeof findSpaceBySlug>>>;
+    host: NonNullable<Awaited<ReturnType<typeof findSpaceShellBySlug>>>;
     creatorId: number | null;
     title: string;
     description: string;

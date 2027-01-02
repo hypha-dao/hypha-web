@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import useSWR from 'swr';
+import { allSpacesKey } from '@hypha-platform/core/swr-keys';
 import { useTranslations } from 'next-intl';
 import { QRCodeSVG } from 'qrcode.react';
 import { ChevronRight, Copy } from 'lucide-react';
@@ -74,15 +75,14 @@ const filterOptionsByQuery = (options: SelectorOption[], query: string) => {
 };
 
 function useDepositEligibleSpaces() {
-  const endpoint = '/api/v1/spaces?parentOnly=false';
-  const { jwt } = useJwt();
-
+  // Public list, the same for everyone: not keyed on the caller's token, or
+  // it is requested again when the token arrives. Same key as every other
+  // reader of the list.
   const { data, isLoading, error } = useSWR<Space[], Error>(
-    [endpoint, jwt],
+    allSpacesKey(),
     ([url]) =>
       fetch(url, {
         headers: {
-          Authorization: `Bearer ${jwt}`,
           'Content-Type': 'application/json',
         },
       }).then(async (res) => {

@@ -3,7 +3,7 @@ import {
   ProposalOverlayShell,
 } from '@hypha-platform/epics';
 import { Locale } from '@hypha-platform/i18n';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
+import { findSpaceShellBySlug } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { notFound } from 'next/navigation';
 import { getDhoPathAgreements } from '../../../../@tab/agreements/constants';
@@ -17,7 +17,7 @@ export default async function RatifyContextFromAgreementsPage({
   params,
 }: PageProps) {
   const { lang, id } = await params;
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
   if (!spaceFromDb) notFound();
 
   return (

@@ -2,14 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   authorizeSpacePanelInteraction,
   findDealById,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   openDealDiscussionRoom,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { parseBearerToken } from '@web/utils/parse-bearer-token';
 
 export async function resolvePipelineSpace(spaceSlug: string) {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) {
     return {
       space: null,

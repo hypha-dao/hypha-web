@@ -50,7 +50,14 @@ export async function GET(request: NextRequest) {
     let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
     const feed = await Promise.race([
       getMemberHomeFeed(
-        { personId: caller.person.id, callsFrom: from, callsTo: to, now },
+        {
+          personId: caller.person.id,
+          callsFrom: from,
+          callsTo: to,
+          now,
+          // Read from `caller.db` a moment ago: the feed does not read the row again.
+          person: caller.person,
+        },
         { db: caller.db },
       ).finally(() => {
         if (deadlineTimer) clearTimeout(deadlineTimer);

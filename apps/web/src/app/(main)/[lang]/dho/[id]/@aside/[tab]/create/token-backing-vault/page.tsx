@@ -6,7 +6,7 @@ import { Locale } from '@hypha-platform/i18n';
 import { notFound } from 'next/navigation';
 import { PATH_SELECT_SETTINGS_ACTION } from '@web/app/constants';
 import { getDhoPathAgreements } from '../../../../@tab/agreements/constants';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
+import { findSpaceShellBySlug } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { getAllSpaces } from '@hypha-platform/core/server';
 import { findAllPeopleWithoutPagination } from '@hypha-platform/core/server';
@@ -25,7 +25,7 @@ export default async function TokenBackingVaultPage({
   const { hideBack = 'false' } = await searchParams;
   const hideBackUrl = hideBack?.toLowerCase?.() === 'true';
 
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
 
   if (!spaceFromDb) notFound();
 

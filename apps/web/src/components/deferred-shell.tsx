@@ -4,6 +4,10 @@ import dynamic from 'next/dynamic';
 
 import { withBootReady } from '@hypha-platform/epics/boot-hold';
 
+import { preloadHumanRightPanel } from './lazy-human-right-panel';
+
+// Not gated on open: closed, this component is the left icon rail and the
+// menu, and it listens for the events that open the conversation.
 const AiLeftPanel = dynamic(
   () =>
     import('@hypha-platform/epics/ai-left-panel').then((mod) =>
@@ -12,6 +16,8 @@ const AiLeftPanel = dynamic(
   { ssr: false },
 );
 
+// The gate only: it mounts the chat panel body on the first open, and the
+// body is its own chunk, requested then (see `lazy-human-right-panel`).
 const HumanPanel = dynamic(
   () =>
     import('@web/components/connected-human-right-panel').then((mod) =>
@@ -23,7 +29,10 @@ const HumanPanel = dynamic(
 const HumanTrigger = dynamic(
   () =>
     import('@hypha-platform/epics/human-sidebar-trigger').then((mod) =>
-      withBootReady('human-trigger', mod.HumanSidebarTrigger),
+      withBootReady<{ onOpenIntent?: () => void }>(
+        'human-trigger',
+        mod.HumanSidebarTrigger,
+      ),
     ),
   { ssr: false },
 );
@@ -65,7 +74,8 @@ export function DeferredHumanPanel() {
 }
 
 export function DeferredHumanTrigger() {
-  return <HumanTrigger />;
+  // Pointer or focus on the chat button: fetch the panel body before the click.
+  return <HumanTrigger onOpenIntent={preloadHumanRightPanel} />;
 }
 
 export function DeferredCallOverlay() {

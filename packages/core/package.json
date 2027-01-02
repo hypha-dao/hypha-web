@@ -65,6 +65,8 @@
     "./stale-deployment": "./src/common/stale-deployment-client.ts",
     "./screenshare-capture": "./src/matrix/client/hooks/screenshare-capture-exclusion.ts",
     "./poll": "./src/common/poll-intervals.ts",
+    "./swr-keys": "./src/common/swr-keys.ts",
+    "./shared-get": "./src/common/shared-get.ts",
     "./member-intelligence": "./src/people/member-intelligence.ts",
     "./member-intelligence-guidance": "./src/people/member-intelligence-guidance.ts",
     "./member-home-thread": "./src/people/member-home-thread.ts",

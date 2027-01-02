@@ -7,7 +7,10 @@ import { getDhoPathAgreements } from '../../../../@tab/agreements/constants';
 import { Plugin } from '../../../../_components/plugins';
 import { notFound } from 'next/navigation';
 import { PATH_SELECT_CREATE_ACTION } from '@web/app/constants';
-import { findSpaceBySlug, getAllSpaces } from '@hypha-platform/core/server';
+import {
+  findSpaceShellBySlug,
+  getAllSpaces,
+} from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 
 type PageProps = {
@@ -20,7 +23,7 @@ export default async function CreateProposeAContributionPage({
   const { lang, id } = await params;
 
   // TODO: implement authorization
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
 
   if (!spaceFromDb) notFound();
   const { id: spaceId, web3SpaceId, slug: spaceSlug } = spaceFromDb;

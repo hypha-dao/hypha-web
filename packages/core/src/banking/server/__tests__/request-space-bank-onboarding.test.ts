@@ -14,14 +14,14 @@ process.env.INTERNAL_JWT_SECRET = 'test-secret-at-least-32-bytes-long!!';
 import { requestSpaceBankOnboarding } from '../request-space-bank-onboarding';
 import type { BankKycProvider } from '../providers/types';
 
-const findSpaceBySlug = vi.fn();
+const findSpaceShellBySlug = vi.fn();
 const authorizeSpaceBankOnboarding = vi.fn();
 const findBankCustomerBySpaceAndProvider = vi.fn();
 const insertBankCustomer = vi.fn();
 const bridgeGetCustomer = vi.fn();
 
 vi.mock('../../../space/server/queries', () => ({
-  findSpaceBySlug: (...args: unknown[]) => findSpaceBySlug(...args),
+  findSpaceShellBySlug: (...args: unknown[]) => findSpaceShellBySlug(...args),
 }));
 
 vi.mock('../../../people/server/queries', () => ({}));
@@ -75,7 +75,7 @@ const sendConfirmationEmail = vi.fn().mockResolvedValue(undefined);
 describe('requestSpaceBankOnboarding', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    findSpaceBySlug.mockResolvedValue({
+    findSpaceShellBySlug.mockResolvedValue({
       id: 1,
       title: 'Acme',
       slug: 'acme',
@@ -97,7 +97,7 @@ describe('requestSpaceBankOnboarding', () => {
   });
 
   it('throws BankOnboardingError 404 when space is not found', async () => {
-    findSpaceBySlug.mockResolvedValue(null);
+    findSpaceShellBySlug.mockResolvedValue(null);
 
     await expect(
       requestSpaceBankOnboarding(

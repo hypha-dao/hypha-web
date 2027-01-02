@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { useTranslations } from 'next-intl';
 
 import {
@@ -73,6 +73,65 @@ const getDocumentBadges = (document: Document, t: (key: string) => string) => {
   return badges;
 };
 
+const getDirection = (dir: DirectionType) => {
+  return `${dir === DirectionType.DESC ? '-' : '+'}`;
+};
+
+const getOrder = (field: OrderField<Document>) => {
+  return `${getDirection(field.dir)}${field.name}`;
+};
+
+/** Address of the full documents list of a space, in the given order. */
+function spaceDocumentsEndpoint(spaceSlug: string, order?: Order<Document>) {
+  const effectiveFilter = {
+    order: order ? order.map((field) => getOrder(field)).join(',') : undefined,
+  };
+  return `/api/v1/spaces/${spaceSlug}/documents/all?${queryString.stringify(
+    effectiveFilter,
+  )}`;
+}
+
+/** SWR key of the documents list, for the session as it is now. */
+const spaceDocumentsKey = (endpoint: string, isAuthenticated: boolean) =>
+  [endpoint, isAuthenticated ? 'auth' : 'anon'] as const;
+
+/**
+ * Refreshes the documents list of a space wherever it is on screen, without
+ * being a reader of it.
+ *
+ * A screen that only needs to say "the list changed" (after a vote, a
+ * withdrawal, an expiry check) used to mount `useSpaceDocumentsWithStatuses`
+ * for its `update`, and with it the whole list and two chain reads. This is
+ * that same `update`: it revalidates the same SWR entry, and resolves when
+ * the readers of the list have the new data. With no reader on screen there
+ * is nothing to refresh; the next reader fetches the list itself.
+ */
+export const useSpaceDocumentsRefresh = ({
+  spaceSlug,
+  order,
+}: {
+  spaceSlug: string | undefined;
+  order?: Order<Document>;
+}) => {
+  const { isAuthenticated, isAuthLoading, accessTokenReady } =
+    useAccessTokenReady();
+  const { mutate } = useSWRConfig();
+  const endpoint = React.useMemo(
+    () => spaceDocumentsEndpoint(spaceSlug as string, order),
+    [spaceSlug, order],
+  );
+  // The list is only ever read under these conditions: see the hook below.
+  const canRefresh =
+    Boolean(spaceSlug?.trim()) && !isAuthLoading && accessTokenReady;
+
+  const update = React.useCallback(async () => {
+    if (!canRefresh) return undefined;
+    return mutate(spaceDocumentsKey(endpoint, isAuthenticated));
+  }, [canRefresh, endpoint, isAuthenticated, mutate]);
+
+  return { update };
+};
+
 const emptyDocuments = {
   accepted: [] as Document[],
   rejected: [] as Document[],
@@ -108,26 +167,9 @@ export const useSpaceDocumentsWithStatuses = ({
     spaceId: activeSpaceId,
   });
 
-  const getDirection = (dir: DirectionType) => {
-    return `${dir === DirectionType.DESC ? '-' : '+'}`;
-  };
-
-  const getOrder = (field: OrderField<Document>) => {
-    return `${getDirection(field.dir)}${field.name}`;
-  };
-
-  const queryParams = React.useMemo(() => {
-    const effectiveFilter = {
-      order: order
-        ? order.map((field) => getOrder(field)).join(',')
-        : undefined,
-    };
-    return `?${queryString.stringify(effectiveFilter)}`;
-  }, [order]);
-
   const endpoint = React.useMemo(
-    () => `/api/v1/spaces/${spaceSlug}/documents/all${queryParams}`,
-    [spaceSlug, queryParams],
+    () => spaceDocumentsEndpoint(spaceSlug, order),
+    [spaceSlug, order],
   );
 
   // Network/Org/Space activity levels require a Bearer token. Wait for Privy
@@ -142,7 +184,7 @@ export const useSpaceDocumentsWithStatuses = ({
     mutate,
     error: documentsError,
   } = useSWR(
-    shouldFetchDocuments ? [endpoint, isAuthenticated ? 'auth' : 'anon'] : null,
+    shouldFetchDocuments ? spaceDocumentsKey(endpoint, isAuthenticated) : null,
     async ([endpoint]) => {
       const token = await getAccessToken();
       const headers: HeadersInit = {};

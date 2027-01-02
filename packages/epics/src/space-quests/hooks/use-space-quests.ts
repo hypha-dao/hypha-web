@@ -21,6 +21,7 @@ import {
   POLL,
 } from '@hypha-platform/core/client';
 import useSWR, { mutate } from 'swr';
+import { sharedGet } from '@hypha-platform/core/shared-get';
 import type { z } from 'zod';
 import { personRosterDisplayLabel } from '../../common/human-chat-panel/build-space-roster-mention-candidates';
 
@@ -91,7 +92,7 @@ export function revalidateDocumentBySlug(
 
 async function authHeaders(
   getAccessToken?: () => Promise<string | null | undefined>,
-): Promise<HeadersInit> {
+): Promise<Record<string, string>> {
   try {
     const token = await getAccessToken?.();
     return token ? { Authorization: `Bearer ${token}` } : {};
@@ -378,14 +379,17 @@ export function useQuestSpaceMembers(
       const maxPages = 20;
 
       for (let page = 1; page <= maxPages; page += 1) {
-        const response = await fetch(
+        // One request when the same roster page is asked for at the same
+        // moment with the same token (see `sharedGet`).
+        const outcome = await sharedGet(
           questSpaceMembersPageUrl(slug, page, pageSize, includeDelegates),
-          { headers },
+          headers,
         );
-        if (!response.ok) {
-          throw new Error(`Failed to load space members (${response.status})`);
+        if (outcome.kind === 'threw') throw outcome.error;
+        if (outcome.kind === 'http-error') {
+          throw new Error(`Failed to load space members (${outcome.status})`);
         }
-        const body = (await response.json()) as {
+        const body = outcome.data as {
           persons?: {
             data?: Person[];
             pagination?: {

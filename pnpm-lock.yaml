@@ -1287,6 +1287,9 @@ importers:
       '@hypha-platform/config-typescript':
         specifier: workspace:*
         version: link:../../config/typescript
+      '@hypha-platform/config-vitest':
+        specifier: workspace:*
+        version: link:../../config/vitest
 
   packages/feature-flags:
     dependencies:

@@ -12,7 +12,8 @@ export async function loadMemberHomeFacts(authToken: string): Promise<{
   const caller = await resolveMemberCaller(authToken);
   if (!caller?.person.id) return null;
   const home = await getMemberIntelligence(
-    { personId: caller.person.id },
+    // The person was read from `caller.db` a moment ago: it is not read again.
+    { personId: caller.person.id, person: caller.person },
     { db: caller.db },
   );
   if (!home) return null;

@@ -1072,6 +1072,13 @@
       "when": 1798846833783,
       "tag": "0152_quest_uid",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1798899164477,
+      "tag": "0153_hot_lookup_indexes",
+      "breakpoints": true
     }
   ]
 }

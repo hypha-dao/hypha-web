@@ -1,6 +1,13 @@
 import { crudPolicy, authenticatedRole, authUid } from 'drizzle-orm/neon';
 import { InferInsertModel, InferSelectModel, sql } from 'drizzle-orm';
-import { pgTable, serial, text, jsonb, uniqueIndex } from 'drizzle-orm/pg-core';
+import {
+  pgTable,
+  serial,
+  text,
+  jsonb,
+  index,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 import { commonDateFields } from './shared';
 
 export const people = pgTable(
@@ -53,6 +60,9 @@ export const people = pgTable(
       .where(
         sql`${table.address} IS NOT NULL AND btrim(${table.address}) <> ''`,
       ),
+    // Serves the `upper(web3_address) = / IN (...)` lookups, which the index above cannot
+    // (migration 0153).
+    index('people_web3_address_upper_idx').on(sql`upper(${table.address})`),
     // Apply RLS policy
     crudPolicy({
       role: authenticatedRole,

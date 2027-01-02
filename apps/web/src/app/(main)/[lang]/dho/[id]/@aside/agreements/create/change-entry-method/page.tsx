@@ -7,7 +7,7 @@ import { notFound } from 'next/navigation';
 import { Plugin } from '../../../../_components/plugins';
 import { getDhoPathAgreements } from '../../../../@tab/agreements/constants';
 import {
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getAllSpaces,
   type Space,
 } from '@hypha-platform/core/server';
@@ -24,7 +24,7 @@ export default async function CreateChangeEntryMethodPage({
   const { lang, id } = await params;
 
   // TODO: implement authorization
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
 
   if (!spaceFromDb) notFound();
   const { id: spaceId, web3SpaceId, slug: spaceSlug } = spaceFromDb;

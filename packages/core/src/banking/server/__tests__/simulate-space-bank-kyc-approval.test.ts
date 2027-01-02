@@ -7,7 +7,7 @@ const isBankingSandboxDemoEnabled = vi.fn(() => true);
 const simulateBridgeKybData = vi.fn();
 const bridgeSimulateKycApproval = vi.fn();
 const resolveBridgeCustomerId = vi.fn();
-const findSpaceBySlug = vi.fn();
+const findSpaceShellBySlug = vi.fn();
 const authorizeSpaceBankOnboarding = vi.fn();
 const findBankCustomerBySpaceAndProvider = vi.fn();
 
@@ -31,7 +31,7 @@ vi.mock('../resolve-bridge-customer-id', () => ({
 }));
 
 vi.mock('../../../space/server/queries', () => ({
-  findSpaceBySlug: (...args: unknown[]) => findSpaceBySlug(...args),
+  findSpaceShellBySlug: (...args: unknown[]) => findSpaceShellBySlug(...args),
 }));
 
 vi.mock('../authorize-space-bank-onboarding', () => ({
@@ -60,7 +60,7 @@ describe('simulateSpaceBankKycApproval', () => {
     vi.clearAllMocks();
     isBridgeSandboxApi.mockReturnValue(true);
     isBankingSandboxDemoEnabled.mockReturnValue(true);
-    findSpaceBySlug.mockResolvedValue({
+    findSpaceShellBySlug.mockResolvedValue({
       id: 10,
       slug: 'acme',
       title: 'Hypha Test Space',

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   connectionFor,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getSpaceCoreContributorByPersonSlug,
   syncSpaceCoreContributorProposalStatuses,
 } from '@hypha-platform/core/server';
@@ -19,7 +19,7 @@ export async function GET(
     const db = connectionFor({
       actor: { kind: 'service', name: 'space-core-contributors' },
     });
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

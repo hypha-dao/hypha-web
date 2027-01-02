@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { db } from '@hypha-platform/storage-postgres';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import { findCoherenceBySlug } from './queries';
 
 type ResolveCoherenceTaskPatchContextInput = {
@@ -12,7 +12,7 @@ type ResolveCoherenceTaskPatchContextInput = {
 type ResolveCoherenceTaskPatchContextResult =
   | {
       ok: true;
-      space: NonNullable<Awaited<ReturnType<typeof findSpaceBySlug>>>;
+      space: NonNullable<Awaited<ReturnType<typeof findSpaceShellBySlug>>>;
       coherence: NonNullable<Awaited<ReturnType<typeof findCoherenceBySlug>>>;
     }
   | { ok: false; status: 404; error: string };
@@ -21,7 +21,7 @@ export async function resolveCoherenceTaskPatchContext({
   spaceSlug,
   slug,
 }: ResolveCoherenceTaskPatchContextInput): Promise<ResolveCoherenceTaskPatchContextResult> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) {
     return { ok: false, status: 404, error: 'Space not found' };
   }

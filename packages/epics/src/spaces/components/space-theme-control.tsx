@@ -15,6 +15,7 @@ import { Video } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { mutate } from 'swr';
+import { spaceBySlugKey } from '@hypha-platform/core/swr-keys';
 import { SignalImagePicker } from '../../coherence/components/signal-image-picker';
 import {
   readSpaceThemeDraft,
@@ -415,7 +416,7 @@ export function SpaceThemeControl({
       }
       // Always refresh the shared cache — the write already landed even if this
       // panel unmounted or the member picked another template while saving.
-      await mutate(`/api/v1/spaces/${saved.slug || spaceSlug}`);
+      await mutate(spaceBySlugKey(saved.slug || spaceSlug));
       if (ticket !== saveTicket.current) return;
       setChoice(null);
       setPreview?.(null);

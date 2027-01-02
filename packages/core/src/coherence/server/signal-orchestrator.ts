@@ -22,7 +22,7 @@ import { findAllCoherences } from './queries';
 import {
   findAllOrganizationSpacesForNodeById,
   findSpaceById,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '../../space/server/queries';
 import {
   createAiSignalForSpaceBySlug,
@@ -402,7 +402,7 @@ export async function enqueueSignalEvaluationFromMemory(
 ) {
   const slug = input.spaceSlug.trim();
   if (!slug) return { ok: false as const, error: 'spaceSlug is required' };
-  const host = await findSpaceBySlug({ slug }, { db });
+  const host = await findSpaceShellBySlug({ slug }, { db });
   if (!host) return { ok: false as const, error: 'Space not found' };
   const dueAt = new Date(
     Date.now() + Math.max(MIN_WINDOW_MINUTES, WINDOW_MINUTES) * 60 * 1000,

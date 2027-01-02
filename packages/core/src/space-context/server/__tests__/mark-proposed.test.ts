@@ -2,18 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-const findSpaceBySlug = vi.hoisted(() => vi.fn());
+const findSpaceShellBySlug = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../space/server/queries', () => ({
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 }));
 
 import { markSpaceContextSectionsProposed } from '../mutations';
 
 describe('markSpaceContextSectionsProposed', () => {
   beforeEach(() => {
-    findSpaceBySlug.mockReset();
-    findSpaceBySlug.mockResolvedValue({ id: 95, slug: 'hypha-platform' });
+    findSpaceShellBySlug.mockReset();
+    findSpaceShellBySlug.mockResolvedValue({ id: 95, slug: 'hypha-platform' });
   });
 
   it('does not mark Compass On voting when the document has no web3ProposalId', async () => {

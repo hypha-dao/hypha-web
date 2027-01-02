@@ -5,7 +5,7 @@ import {
 import { Locale } from '@hypha-platform/i18n';
 import {
   findEnergyCommunityBySpaceId,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '@hypha-platform/core/server';
 import { getDhoPathAgreements } from '../../../../@tab/agreements/constants';
 import { PATH_SELECT_SETTINGS_ACTION } from '@web/app/constants';
@@ -21,7 +21,7 @@ export default async function CreateEnableEnergyCommunityProposalPage({
   params,
 }: PageProps) {
   const { lang, id } = await params;
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
   if (!spaceFromDb) notFound();
 
   const successfulUrl = getDhoPathAgreements(lang as Locale, id);

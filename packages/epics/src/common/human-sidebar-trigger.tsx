@@ -25,12 +25,19 @@ function useMutuallyExclusivePanels(): boolean {
 
 export function HumanSidebarTrigger({
   calls = true,
+  onOpenIntent,
 }: {
   /**
    * Whether a call in another room shows on the button. Off where the
    * delivery has no calls (a white-label host).
    */
   calls?: boolean;
+  /**
+   * The pointer or the keyboard focus reached the button: an open is likely.
+   * The shell uses it to request the panel body ahead of the click. It must
+   * not open or change anything.
+   */
+  onOpenIntent?: () => void;
 } = {}) {
   const {
     open,
@@ -77,6 +84,8 @@ export function HumanSidebarTrigger({
     <span className="relative inline-flex">
       <button
         type="button"
+        onPointerEnter={onOpenIntent}
+        onFocus={onOpenIntent}
         onClick={() => {
           if (open) {
             toggle();

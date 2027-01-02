@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 vi.mock('../../../space/server/queries', () => ({
-  findSpaceBySlug: vi.fn(async () => ({ id: 3, slug: 'sandbox' })),
+  findSpaceShellBySlug: vi.fn(async () => ({ id: 3, slug: 'sandbox' })),
 }));
 
-import { findSpaceBySlug } from '../../../space/server/queries';
+import { findSpaceShellBySlug } from '../../../space/server/queries';
 import {
   consumeSpaceQuestDraft,
   deleteSpaceQuestDraft,
@@ -177,7 +177,7 @@ describe('questDraftVisibleToViewer', () => {
 
 describe('listSpaceQuestDrafts', () => {
   beforeEach(() => {
-    vi.mocked(findSpaceBySlug).mockResolvedValue({
+    vi.mocked(findSpaceShellBySlug).mockResolvedValue({
       id: 3,
       slug: 'sandbox',
     } as never);
@@ -213,7 +213,7 @@ describe('listSpaceQuestDrafts', () => {
 
 describe('getSpaceQuestDraft visibility', () => {
   beforeEach(() => {
-    vi.mocked(findSpaceBySlug).mockResolvedValue({
+    vi.mocked(findSpaceShellBySlug).mockResolvedValue({
       id: 3,
       slug: 'sandbox',
     } as never);
@@ -264,7 +264,7 @@ function deleteDb(found: unknown | undefined) {
 
 describe('deleteSpaceQuestDraft visibility', () => {
   beforeEach(() => {
-    vi.mocked(findSpaceBySlug).mockResolvedValue({
+    vi.mocked(findSpaceShellBySlug).mockResolvedValue({
       id: 3,
       slug: 'sandbox',
     } as never);

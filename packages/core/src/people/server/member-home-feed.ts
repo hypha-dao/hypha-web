@@ -29,6 +29,8 @@ import {
 import { daoProposalsImplementationConfig } from '@hypha-platform/core/generated';
 
 import type { DbConfig } from '../../server';
+import type { Person } from '../types';
+import { resolvedPersonRow } from './resolved-person-row';
 import { readMemberVotingPowerBySpace } from '../../coherence/server/web3/get-member-voting-power';
 import { web3Client } from '../../common/server/web3-rpc/client';
 import { createGovernancePublicClient } from '../../common/web3/governance-public-client';
@@ -970,25 +972,35 @@ export async function getMemberHomeFeed(
     callsFrom,
     callsTo,
     now = new Date(),
+    person: resolvedPerson,
   }: {
     personId: number;
     callsFrom: Date;
     callsTo: Date;
     now?: Date;
+    /**
+     * The person with this id, when the caller has just read them from this same `db`
+     * (`resolveMemberCaller`). Their row is then not read again.
+     */
+    person?: Person | null;
   },
   { db }: DbConfig,
 ): Promise<MemberHomeFeed | null> {
-  const [person] = await db
-    .select({
-      id: people.id,
-      slug: people.slug,
-      name: people.name,
-      nickname: people.nickname,
-      address: people.address,
-    })
-    .from(people)
-    .where(eq(people.id, personId))
-    .limit(1);
+  const person =
+    resolvedPersonRow(resolvedPerson, personId) ??
+    (
+      await db
+        .select({
+          id: people.id,
+          slug: people.slug,
+          name: people.name,
+          nickname: people.nickname,
+          address: people.address,
+        })
+        .from(people)
+        .where(eq(people.id, personId))
+        .limit(1)
+    )[0];
   if (!person?.slug) return null;
 
   const spaceRows = await loadChainMemberSpaces(person.address, { db });

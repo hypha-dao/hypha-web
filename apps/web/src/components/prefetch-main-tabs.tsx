@@ -1,14 +1,19 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { mutate } from 'swr';
+import { usePathname, useRouter } from 'next/navigation';
+import { unstable_serialize, useSWRConfig } from 'swr';
 import {
   oauthReturnHoldMs,
   useAuthentication,
 } from '@hypha-platform/authentication';
 import { lastVisitedSpaceSlug } from '@hypha-platform/epics/app-nav';
 import { useScreenPrefetchAllowed } from '@hypha-platform/epics/screen-prefetch';
+import { sharedGet } from '@hypha-platform/core/shared-get';
+import { spaceEnergyKey } from '@hypha-platform/core/swr-keys';
+
+const escapeRegExp = (value: string) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const MAIN_TABS = [
   'home',
@@ -32,26 +37,39 @@ const MAIN_TABS = [
  *
  * Eight whole screens: they wait for the document to load and go idle, and
  * are skipped on a slow or data-saving connection (`screen-prefetch.ts`).
- * On a sign-in coming back from a provider they wait for the sign-in.
+ * On a sign-in coming back from a provider they wait for the sign-in, and
+ * after any sign-in for the short moment in which it is still finishing
+ * (`isPostLoginHold`: the modal closing, the profile, the redirect). A
+ * session that was restored waits for neither.
+ *
+ * The last space's energy data is warmed under the same conditions, and only
+ * when nothing on the page has it or is fetching it already.
  */
 export function PrefetchMainTabs({ locale }: { locale: string }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const { cache, mutate } = useSWRConfig();
   const {
     isLoading: authLoading,
     isAuthenticated,
+    isPostLoginHold,
     getAccessToken,
   } = useAuthentication();
-  // A sign-in coming back from a provider is completed first.
-  const [signInHeld, setSignInHeld] = useState(true);
+  // A sign-in coming back from a provider is completed first, and a sign-in
+  // that has just completed is left to finish.
+  const [oauthReturnHeld, setOauthReturnHeld] = useState(true);
   useEffect(() => {
     const holdMs = isAuthenticated ? 0 : oauthReturnHoldMs();
     if (holdMs <= 0) {
-      setSignInHeld(false);
+      setOauthReturnHeld(false);
       return;
     }
-    const timer = window.setTimeout(() => setSignInHeld(false), holdMs);
+    const timer = window.setTimeout(() => setOauthReturnHeld(false), holdMs);
     return () => window.clearTimeout(timer);
   }, [isAuthenticated]);
+  // Read while rendering: an effect would let one render through in which the
+  // person is signed in and nothing is held. Bounded: the hold always ends.
+  const signInHeld = oauthReturnHeld || Boolean(isPostLoginHold);
   const getAccessTokenRef = useRef(getAccessToken);
   getAccessTokenRef.current = getAccessToken;
   const [start, setStart] = useState(false);
@@ -87,23 +105,41 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
     }
   }, [start, prefetchAllowed, signInHeld, locale, spaceSlug, router]);
 
+  // The space on screen reads its own energy data (tabs, hero, tab bar): a
+  // warm-up for it would be the same request a second time.
+  const onThatSpace =
+    spaceSlug != null &&
+    new RegExp(`/dho/${escapeRegExp(spaceSlug)}(/|$)`).test(pathname ?? '');
+
   useEffect(() => {
     if (!start || authLoading || !spaceSlug) return;
-    const path = `/api/v1/spaces/${encodeURIComponent(spaceSlug)}/energy`;
+    // Work for a screen nobody asked for yet: same rules as the screens above.
+    if (!prefetchAllowed || signInHeld || onThatSpace) return;
+    // The key `useSpaceEnergy` reads: one builder for both.
+    const key = spaceEnergyKey(spaceSlug);
+    const [path] = key;
+    // Already there, or on its way: nothing to warm.
+    const known = cache.get(unstable_serialize(key));
+    if (known?.data !== undefined || known?.isLoading || known?.isValidating) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
       try {
         const token = await getAccessTokenRef.current();
         if (cancelled) return;
-        const headers: HeadersInit = { 'Content-Type': 'application/json' };
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
         if (token) headers.Authorization = `Bearer ${token}`;
-        const response = await fetch(path, { headers });
-        if (!response.ok || cancelled) return;
-        const body: unknown = await response.json();
-        if (cancelled) return;
+        // Shared while it is on its way: if the energy screen opens now and
+        // asks for the same URL with the same token, it takes this answer
+        // instead of sending the request a second time.
+        const outcome = await sharedGet(path, headers);
+        if (outcome.kind !== 'ok' || cancelled) return;
         // Same key as useSpaceEnergy, so the dashboard can paint from this
         // response instead of waiting for a second round trip.
-        await mutate([path], body, { revalidate: false });
+        await mutate(key, outcome.data, { revalidate: false });
       } catch {
         // A failed warmup must not become the screen's error.
       }
@@ -111,7 +147,16 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
     return () => {
       cancelled = true;
     };
-  }, [start, authLoading, spaceSlug]);
+  }, [
+    start,
+    authLoading,
+    spaceSlug,
+    prefetchAllowed,
+    signInHeld,
+    onThatSpace,
+    cache,
+    mutate,
+  ]);
 
   return null;
 }

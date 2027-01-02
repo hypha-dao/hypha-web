@@ -4,7 +4,7 @@ vi.mock('server-only', () => ({}));
 
 const mocks = vi.hoisted(() => ({
   listSpaceCoreContributors: vi.fn(),
-  findSpaceBySlug: vi.fn(),
+  findSpaceShellBySlug: vi.fn(),
   attachProposalStatusToDocument: vi.fn(),
   fetchProposalOutcomeSetsForSpace: vi.fn(),
   activateCoreContributorByDocumentId: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock('../queries', () => ({
   listSpaceCoreContributors: mocks.listSpaceCoreContributors,
 }));
 vi.mock('../../../space/server/queries', () => ({
-  findSpaceBySlug: mocks.findSpaceBySlug,
+  findSpaceShellBySlug: mocks.findSpaceShellBySlug,
 }));
 vi.mock('../../../governance/server/resolve-document-proposal-status', () => ({
   attachProposalStatusToDocument: mocks.attachProposalStatusToDocument,
@@ -52,7 +52,7 @@ describe('syncSpaceCoreContributorProposalStatuses executed-log start', () => {
     vi.clearAllMocks();
     mocks.expireEndedCoreContributors.mockResolvedValue(0);
     mocks.listSpaceCoreContributors.mockResolvedValue(overview);
-    mocks.findSpaceBySlug.mockResolvedValue({ web3SpaceId: 7 });
+    mocks.findSpaceShellBySlug.mockResolvedValue({ web3SpaceId: 7 });
     mocks.fetchProposalOutcomeSetsForSpace.mockResolvedValue({});
     mocks.attachProposalStatusToDocument.mockReturnValue({
       status: 'accepted',

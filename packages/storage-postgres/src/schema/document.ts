@@ -54,6 +54,10 @@ export const documents = pgTable(
           setweight(to_tsvector('english', ${table.description}), 'B')
       )`,
     ),
+    // Lookup indexes (migration 0153).
+    index('documents_slug_idx').on(table.slug),
+    index('documents_space_id_idx').on(table.spaceId),
+    index('documents_web3_proposal_id_idx').on(table.web3ProposalId),
   ],
 );
 

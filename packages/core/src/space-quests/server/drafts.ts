@@ -1,7 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { people, spaceQuestDrafts } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import {
   schemaQuestCreateDraftPayload,
   type schemaSaveQuestDraft,
@@ -141,7 +141,7 @@ export async function listSpaceQuestDrafts(
   { spaceSlug, viewerPersonId }: { spaceSlug: string; viewerPersonId: number },
   { db }: DbConfig,
 ): Promise<QuestDraftListItem[] | null> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return null;
   const rows = await db
     .select({
@@ -178,7 +178,7 @@ export async function getSpaceQuestDraft(
   }: { spaceSlug: string; draftId: number; viewerPersonId?: number },
   { db, forUpdate }: DbConfig & { forUpdate?: boolean },
 ): Promise<QuestDraftRecord | null> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return null;
   const query = db
     .select(draftSelect)
@@ -229,7 +229,7 @@ export async function saveSpaceQuestDraft(
   },
   { db }: DbConfig,
 ): Promise<SaveQuestDraftResult> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return { ok: false, error: 'not_found' };
   const name = payload.draft.name.trim().slice(0, 160);
   const now = new Date();
@@ -337,7 +337,7 @@ export async function deleteSpaceQuestDraft(
   }: { spaceSlug: string; draftId: number; actorPersonId: number },
   { db }: DbConfig,
 ): Promise<DeleteQuestDraftResult | null> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return null;
   const [current] = await db
     .select({

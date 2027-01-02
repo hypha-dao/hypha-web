@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   type SpaceFlags,
   checkSpaceAccessForSpace,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '@hypha-platform/core/server';
 import { updateSpaceBySlug } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -45,7 +45,7 @@ export function createUpdateSpaceSettingsTool(
       const safe = sanitizeSlug(data.space_slug);
       if (!safe) return { ok: false, error: 'Invalid space slug format.' };
 
-      const host = await findSpaceBySlug({ slug: safe }, { db });
+      const host = await findSpaceShellBySlug({ slug: safe }, { db });
       if (!host) return { ok: false, error: `Space "${safe}" was not found.` };
 
       const access = await checkSpaceAccessForSpace(host, authToken);

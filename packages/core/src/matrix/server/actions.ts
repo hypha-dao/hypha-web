@@ -45,7 +45,10 @@ import { verifyPrivyAuthToken } from '../../common/server/verify-privy-auth-toke
 import type { Person } from '../../people/types';
 import { requireSignedInPerson } from '../../people/server/require-signed-in-person';
 import { authorizeSpacePanelInteraction } from '../../space/server/authorize-space-panel-interaction';
-import { findSpaceById, findSpaceBySlug } from '../../space/server/queries';
+import {
+  findSpaceById,
+  findSpaceShellBySlug,
+} from '../../space/server/queries';
 import {
   ECOSYSTEM_ROOM_ALIAS_PREFIX,
   NETWORK_ROOM_ALIAS_LOCALPART,
@@ -420,7 +423,7 @@ export async function ensureEcosystemChatRoomAction(
 ): Promise<OpenRoomResult> {
   const person = await requireSignedInPerson(authToken, { db });
   const { matrixUserId } = await roomCaller(person);
-  const space = await findSpaceBySlug({ slug: spaceSlug.trim() }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug.trim() }, { db });
   if (!matrixUserId || !space) return null;
   const { rootSlug, member } = await checkEcosystemMembership(
     { space, person, authToken: authToken as string },
@@ -463,7 +466,7 @@ export async function ensurePublicChatRoomAction(
 ): Promise<{ roomId: string } | null> {
   const person = await requireSignedInPerson(authToken, { db });
   const { matrixUserId } = await roomCaller(person);
-  const space = await findSpaceBySlug({ slug: spaceSlug.trim() }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug.trim() }, { db });
   if (!matrixUserId || !space) return null;
   const memberRoomIds = new Set<string>();
   const stored = space.chatRoomId?.trim();

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   buildPaginatedResponse,
   createSpaceApiKey,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   isUniqueViolation,
   listSpaceApiKeys,
   parseHttpPaginationParams,
@@ -44,7 +44,7 @@ export async function POST(
   const { spaceSlug } = await params;
 
   try {
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }
@@ -119,7 +119,7 @@ export async function GET(
   const { spaceSlug } = await params;
 
   try {
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

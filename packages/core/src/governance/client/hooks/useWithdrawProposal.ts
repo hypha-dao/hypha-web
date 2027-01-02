@@ -5,6 +5,7 @@ import { useAccount } from 'wagmi';
 import { useSmartWallets } from '@privy-io/react-auth/smart-wallets';
 import { daoProposalsImplementationConfig } from '@hypha-platform/core/generated';
 import { getGovernanceChainId } from './governance-chain-id';
+import { beginProposalAction } from './proposal-action-activity';
 
 export const useWithdrawProposal = ({
   proposalId,
@@ -22,6 +23,9 @@ export const useWithdrawProposal = ({
     if (proposalId == null) throw new Error('Proposal ID is required');
 
     setIsWithdrawing(true);
+    // A withdrawal can reject the proposal on chain: the event watchers of
+    // `useProposalEvents` have to be running to record it.
+    const endAction = beginProposalAction(proposalId);
     try {
       return await client.writeContract({
         address: daoProposalsImplementationConfig.address[chainId],
@@ -30,6 +34,7 @@ export const useWithdrawProposal = ({
         args: [BigInt(proposalId)],
       });
     } finally {
+      endAction();
       setIsWithdrawing(false);
     }
   }, [address, chainId, client, proposalId]);

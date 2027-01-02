@@ -3,7 +3,7 @@ import {
   authorizeSpacePanelInteraction,
   deleteScheduledItemById,
   findScheduledItemById,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   mapScheduledItemRow,
   resolvePersonFromAuthToken,
   safeParseMergedScheduledItemUpdate,
@@ -62,7 +62,7 @@ export async function PATCH(
     const auth = await authorizeRequest(request, spaceSlug);
     if ('error' in auth && auth.error) return auth.error;
 
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }
@@ -156,7 +156,7 @@ export async function DELETE(
     const auth = await authorizeRequest(request, spaceSlug);
     if ('error' in auth && auth.error) return auth.error;
 
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

@@ -78,7 +78,7 @@ vi.mock('../../markdown', async (importOriginal) => {
   };
 });
 vi.mock('../../../space/server/queries', () => ({
-  findSpaceBySlug: vi.fn(async () => ({ id: 3, slug: 'alpha' })),
+  findSpaceShellBySlug: vi.fn(async () => ({ id: 3, slug: 'alpha' })),
 }));
 vi.mock('../../../space/server/get-space-members-roster', () => ({
   computeSpaceMemberEntries: vi.fn(async () => ({ found: true, entries: [] })),

@@ -124,6 +124,9 @@ export const spaces = pgTable(
           setweight(to_tsvector('english', ${table.description}), 'B')
       )`,
     ),
+    // Lookup indexes (migration 0153).
+    index('spaces_parent_id_idx').on(table.parentId),
+    index('spaces_web3_space_id_idx').on(table.web3SpaceId),
   ],
 );
 

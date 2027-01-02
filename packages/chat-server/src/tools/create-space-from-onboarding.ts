@@ -4,7 +4,7 @@ import {
   type Category,
   type SpaceFlags,
   checkSpaceAccessForSpace,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   searchNominatim,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -174,7 +174,10 @@ export function createCreateSpaceFromOnboardingTool(authToken: string) {
           error: 'Could not derive a valid slug from title.',
         };
       }
-      const existing = await findSpaceBySlug({ slug: normalizedSlug }, { db });
+      const existing = await findSpaceShellBySlug(
+        { slug: normalizedSlug },
+        { db },
+      );
       if (existing) {
         logOnboardingToolEvent({
           tool: 'create_space_from_onboarding',
@@ -203,7 +206,7 @@ export function createCreateSpaceFromOnboardingTool(authToken: string) {
       }
 
       const parentSpace = safeParentSlug
-        ? await findSpaceBySlug({ slug: safeParentSlug }, { db })
+        ? await findSpaceShellBySlug({ slug: safeParentSlug }, { db })
         : null;
       if (safeParentSlug && !parentSpace) {
         return {

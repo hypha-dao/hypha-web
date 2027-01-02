@@ -37,6 +37,8 @@ export async function GET(request: NextRequest) {
       getMemberIntelligence(
         {
           personId: caller.person.id,
+          // Read from `caller.db` a moment ago: it is not read again.
+          person: caller.person,
           connectionLimit:
             requested != null && Number.isFinite(requested)
               ? requested

@@ -21,7 +21,7 @@ import {
 } from './proposal-catalog';
 import {
   checkSpaceAccessForSpace,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 
@@ -169,7 +169,7 @@ export function createPrepareGovernanceProposalTool(authToken: string) {
         }
       }
 
-      const host = await findSpaceBySlug({ slug: safe }, { db });
+      const host = await findSpaceShellBySlug({ slug: safe }, { db });
       if (!host) return { ok: false, error: `Space "${safe}" was not found.` };
 
       const access = await checkSpaceAccessForSpace(host, authToken);

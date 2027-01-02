@@ -9,6 +9,7 @@ import {
 } from '@hypha-platform/core/csp';
 import { matrixTurnConnectSourcesFromEnv } from './lib/matrix-connect-src';
 import { authPagesResponse, isAuthPagePath } from './lib/auth-pages-middleware';
+import { oauthReturnForwardTarget } from './lib/oauth-return-route';
 import {
   API_PREFIX,
   DENY_FRAMING,
@@ -339,6 +340,25 @@ export function middleware(request: NextRequest) {
     return NextResponse.next({
       request: { headers: apiRequestHeaders(request.headers) },
     });
+  }
+
+  // A sign-in coming back from a provider: completed on a page that loads
+  // Privy and nothing of the app (lib/oauth-return-route.ts). Main host only;
+  // anything this does not forward is answered below, as before.
+  const oauthReturnTarget = oauthReturnForwardTarget({
+    method: request.method,
+    pathname,
+    search: request.nextUrl.search,
+    cookieNames: request.cookies.getAll().map((cookie) => cookie.name),
+  });
+  if (oauthReturnTarget) {
+    const target = request.nextUrl.clone();
+    const query = oauthReturnTarget.indexOf('?');
+    target.pathname = oauthReturnTarget.slice(0, query);
+    target.search = oauthReturnTarget.slice(query);
+    const forward = NextResponse.redirect(target, 307);
+    forward.headers.set('Cache-Control', 'no-store');
+    return applyFramingHeaders(forward, DENY_FRAMING);
   }
 
   const response = i18nMiddleware(request);

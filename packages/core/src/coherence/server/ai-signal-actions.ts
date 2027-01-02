@@ -6,7 +6,10 @@ import {
 } from '../../generated';
 import { getDb, web3Client } from '../../common/server';
 import { findSelf } from '../../people/server/queries';
-import { checkSpaceAccessForSpace, findSpaceBySlug } from '../../space/server';
+import {
+  checkSpaceAccessForSpace,
+  findSpaceShellBySlug,
+} from '../../space/server';
 import { DbConfig } from '../../server';
 import type { Origin } from '../../origin';
 import {
@@ -195,7 +198,7 @@ export async function createAiSignalForSpaceBySlug(
     return { ok: false as const, error: 'authToken is required' };
   }
 
-  const host = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const host = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!host) {
     return { ok: false as const, error: 'Space not found' };
   }
@@ -278,8 +281,8 @@ export async function relayAiSignalToEcosystemSpace(
   }
 
   const [source, target] = await Promise.all([
-    findSpaceBySlug({ slug: sourceSpaceSlug }, { db }),
-    findSpaceBySlug({ slug: targetSpaceSlug }, { db }),
+    findSpaceShellBySlug({ slug: sourceSpaceSlug }, { db }),
+    findSpaceShellBySlug({ slug: targetSpaceSlug }, { db }),
   ]);
 
   if (!source) return { ok: false as const, error: 'Source space not found' };

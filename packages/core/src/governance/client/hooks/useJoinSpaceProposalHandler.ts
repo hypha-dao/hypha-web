@@ -19,6 +19,7 @@ import { useSpaceBySlug } from '@hypha-platform/core/client';
 import { useParams } from 'next/navigation';
 import { useJwt } from '@hypha-platform/core/client';
 import useSWR from 'swr';
+import { ALL_SPACES_ENDPOINT, allSpacesKey } from '../../../common/swr-keys';
 
 interface JoinSpaceTransaction {
   target: string;
@@ -33,7 +34,7 @@ export const useJoinSpaceProposalHandler = ({
 }) => {
   const { id: currentSpaceSlug } = useParams();
   const { space: currentSpace } = useSpaceBySlug(currentSpaceSlug as string);
-  const spacesEndpoint = '/api/v1/spaces?parentOnly=false';
+  const spacesEndpoint = ALL_SPACES_ENDPOINT;
   const { jwt } = useJwt();
   const {
     data: allSpaces,
@@ -41,13 +42,14 @@ export const useJoinSpaceProposalHandler = ({
     error: spacesError,
     mutate: mutateSpaces,
   } = useSWR(
-    jwt ? [spacesEndpoint, jwt] : null,
-    async ([endpoint, token]) => {
-      const res = await fetch(endpoint, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+    // Still only read once the session has a token, as before. The list is
+    // public (`GET /api/v1/spaces` reads no `Authorization` header), so the
+    // key does not carry the token and the request does not send it: the
+    // entry is the one every other reader of the list shares, and it is not
+    // requested again when the token is renewed.
+    jwt ? allSpacesKey() : null,
+    async ([endpoint]) => {
+      const res = await fetch(endpoint);
       if (!res.ok) {
         throw new Error(
           `Failed to fetch spaces: ${res.status} ${res.statusText}`,
