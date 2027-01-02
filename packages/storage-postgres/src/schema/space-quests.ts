@@ -54,6 +54,11 @@ export const spaceQuests = pgTable(
   'space_quests',
   {
     id: serial('id').primaryKey(),
+    /**
+     * Permanent id, shared by a draft and the first quest made from it. Never changed. No default here:
+     * every insert sends it. The database keeps one (0152) for the previous version of the app.
+     */
+    uid: text('uid').notNull(),
     spaceId: integer('space_id')
       .notNull()
       .references(() => spaces.id, { onDelete: 'cascade' }),
@@ -104,6 +109,7 @@ export const spaceQuests = pgTable(
   },
   (table) => [
     ...originChecks(table, 'space_quests'),
+    uniqueIndex('space_quests_uid_unique').on(table.uid),
     uniqueIndex('space_quests_space_slug_unique').on(table.spaceId, table.slug),
     index('space_quests_space_id_idx').on(table.spaceId),
     index('space_quests_proposal_document_id_idx').on(table.proposalDocumentId),
@@ -189,6 +195,8 @@ export const spaceQuestDrafts = pgTable(
   'space_quest_drafts',
   {
     id: serial('id').primaryKey(),
+    /** Permanent quest id: the first quest made from this draft takes it. Never changed. */
+    uid: text('uid').notNull(),
     spaceId: integer('space_id')
       .notNull()
       .references(() => spaces.id, { onDelete: 'cascade' }),
@@ -202,6 +210,7 @@ export const spaceQuestDrafts = pgTable(
     ...commonDateFields,
   },
   (table) => [
+    uniqueIndex('space_quest_drafts_uid_unique').on(table.uid),
     index('space_quest_drafts_space_author_idx').on(
       table.spaceId,
       table.authorPersonId,

@@ -49,6 +49,8 @@ export type ListQuestsInput = {
 };
 
 export type QuestItem = {
+  /** Permanent quest id. The first quest made from a draft shares the draft's; a later one has its own. */
+  uid: string;
   slug: string;
   name: string;
   /** As stored. A read never changes it. */
@@ -262,6 +264,7 @@ export async function buildQuestItems(
     const linked = linkedOf(quest);
     const lead = isLead(quest);
     return {
+      uid: quest.uid,
       slug: quest.slug,
       name: quest.name,
       status: quest.status,

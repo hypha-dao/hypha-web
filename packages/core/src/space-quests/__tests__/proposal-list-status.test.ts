@@ -15,6 +15,7 @@ function quest(
   partial: Partial<QuestRecord> & Pick<QuestRecord, 'id' | 'status'>,
 ): QuestRecord {
   return {
+    uid: `quest_${partial.id}`,
     spaceId: 1,
     spaceSlug: 'sandbox',
     spaceTitle: 'Sandbox',

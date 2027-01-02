@@ -104,9 +104,9 @@ describe.skipIf(!PLATFORM_URL || !SOURCE_URL)(
         [SHARED_ID, spaceId, `signal-${RUN}`],
       );
       await source.query(
-        `insert into space_quests (space_id, slug, name, origin_kind, status, lead_person_id)
-         values ($1, $2, 'Bob quest', 'app', 'active', $3)`,
-        [spaceId, `quest-${RUN}`, SHARED_ID],
+        `insert into space_quests (uid, space_id, slug, name, origin_kind, status, lead_person_id)
+         values ($4, $1, $2, 'Bob quest', 'app', 'active', $3)`,
+        [spaceId, `quest-${RUN}`, SHARED_ID, `quest_${RUN}`],
       );
       // The first load of the feature modules takes many seconds under vitest: not part of a test.
       await import('../create-signal');

@@ -299,6 +299,7 @@ export function assembleQuestRecord(
 
   return {
     id: row.id,
+    uid: row.uid,
     spaceId: row.spaceId,
     spaceSlug: extras.spaceSlug,
     spaceTitle: extras.spaceTitle,

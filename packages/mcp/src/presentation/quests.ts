@@ -83,6 +83,7 @@ const milestoneSchema = z.object({
 });
 
 export const questItemSchema = z.object({
+  uid: z.string().describe(F.uid),
   slug: z.string(),
   url: z.string(),
   /** The stored status. A read never changes it. */
@@ -269,6 +270,7 @@ export function presentQuest(
   }
 
   return {
+    uid: item.uid,
     slug: item.slug,
     url: ctx.url,
     status: item.status,
