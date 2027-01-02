@@ -145,6 +145,34 @@ describe('checkSpaceAccess: PUBLIC space', () => {
     expect(reads('visibility')).toBe(2);
   });
 
+  it('keeps the answer of the later read when two reads finish out of order', async () => {
+    // The first read starts while the space is PUBLIC and is slow to answer.
+    let answerFirst: (value: unknown) => void = () => undefined;
+    mocks.readContract.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerFirst = resolve;
+        }),
+    );
+    const first = checkSpaceAccess(anonymous(), 7);
+
+    // The space becomes restricted; a second read starts and answers first.
+    chain.access['7'] = TransparencyLevel.SPACE;
+    const second = await checkSpaceAccess(anonymous(), 7, {
+      freshVisibility: true,
+    });
+    expect(second.hasAccess).toBe(false);
+
+    answerFirst([0n, BigInt(TransparencyLevel.PUBLIC)]);
+    await first;
+
+    // The old PUBLIC answer did not replace the newer restricted one.
+    const after = await checkSpaceAccess(anonymous(), 7);
+    expect(after.hasAccess).toBe(false);
+    expect(after.response?.status).toBe(401);
+    expect(reads('visibility')).toBe(2);
+  });
+
   it('does not make another space public', async () => {
     chain.access['8'] = TransparencyLevel.SPACE;
     expect((await checkSpaceAccess(anonymous(), 7)).hasAccess).toBe(true);

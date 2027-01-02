@@ -10,6 +10,7 @@ import {
   useMatrix,
   type SpaceContextSectionKey,
 } from '@hypha-platform/core/client';
+import { requestMatrixEngine } from '@hypha-platform/core/matrix-context';
 import { Separator } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
 
@@ -47,6 +48,12 @@ export function ProposalDiscussionChat({
   const tCoherence = useTranslations('CoherenceTab');
   const { jwt: authToken } = useJwt();
   const { isMatrixAvailable } = useMatrix();
+  // A discussion is on screen: the chat session must not wait out the short
+  // hold that follows a sign-in. Asked here, not in the thread below, which
+  // only mounts once chat is available.
+  React.useEffect(() => {
+    requestMatrixEngine();
+  }, []);
   const { updateAgreementBySlug } = useAgreementMutationsWeb2Rsc(authToken);
 
   const currentTitle = title?.trim();
