@@ -7,6 +7,7 @@ import {
   HYPHA_ROOM_TYPES,
   useAgreementMutationsWeb2Rsc,
   useJwt,
+  requestMatrixEngine,
   useMatrix,
   type SpaceContextSectionKey,
 } from '@hypha-platform/core/client';
@@ -47,6 +48,10 @@ export function ProposalDiscussionChat({
   const tCoherence = useTranslations('CoherenceTab');
   const { jwt: authToken } = useJwt();
   const { isMatrixAvailable } = useMatrix();
+
+  React.useEffect(() => {
+    requestMatrixEngine();
+  }, []);
   const { updateAgreementBySlug } = useAgreementMutationsWeb2Rsc(authToken);
 
   const currentTitle = title?.trim();

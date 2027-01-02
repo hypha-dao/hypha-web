@@ -4,6 +4,7 @@ import { useAuthentication } from '@hypha-platform/authentication';
 import {
   HYPHA_ROOM_TYPES,
   officialSectionMarkdown,
+  requestMatrixEngine,
   useMatrix,
   useSpaceBySlug,
   type SpaceContextSectionKey,
@@ -193,6 +194,12 @@ function SpaceContextSectionBody({
   const tCoherence = useTranslations('CoherenceTab');
   const { getAccessToken } = useAuthentication();
   const { isMatrixAvailable } = useMatrix();
+
+  useEffect(() => {
+    if (showDiscussion && canMutateProp) {
+      requestMatrixEngine();
+    }
+  }, [canMutateProp, showDiscussion]);
   const { detail, isLoading, error, refresh } = useSpaceContextSection(
     spaceSlug,
     sectionKey,

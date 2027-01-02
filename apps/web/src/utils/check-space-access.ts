@@ -48,7 +48,7 @@ type SpaceVisibility = Awaited<ReturnType<typeof fetchSpaceVisibility>>;
 
 const visibilityCache = new Map<
   string,
-  { expiresAt: number; visibility: SpaceVisibility }
+  { startedAt: number; expiresAt: number; visibility: SpaceVisibility }
 >();
 
 function spaceAccessLevel(visibility: SpaceVisibility): TransparencyLevel {
@@ -60,8 +60,13 @@ function spaceAccessLevel(visibility: SpaceVisibility): TransparencyLevel {
 function rememberSpaceVisibility(
   cacheKey: string,
   visibility: SpaceVisibility,
-  now: number,
+  startedAt: number,
 ) {
+  const existing = visibilityCache.get(cacheKey);
+  if (existing && existing.startedAt > startedAt) {
+    return;
+  }
+  const now = Date.now();
   // Re-inserted, so the map stays ordered from oldest to newest read.
   visibilityCache.delete(cacheKey);
   if (visibilityCache.size >= VISIBILITY_CACHE_MAX_ENTRIES) {
@@ -75,7 +80,8 @@ function rememberSpaceVisibility(
     visibilityCache.delete(oldest.value);
   }
   visibilityCache.set(cacheKey, {
-    expiresAt: now + VISIBILITY_CACHE_TTL_MS,
+    startedAt,
+    expiresAt: startedAt + VISIBILITY_CACHE_TTL_MS,
     visibility,
   });
 }
@@ -105,8 +111,9 @@ async function readSpaceVisibility(
     return cached.visibility;
   }
 
+  const startedAt = Date.now();
   const visibility = await fetchSpaceVisibility(spaceIdBigInt);
-  rememberSpaceVisibility(cacheKey, visibility, Date.now());
+  rememberSpaceVisibility(cacheKey, visibility, startedAt);
   return visibility;
 }
 
