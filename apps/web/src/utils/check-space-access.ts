@@ -48,8 +48,16 @@ type SpaceVisibility = Awaited<ReturnType<typeof fetchSpaceVisibility>>;
 
 const visibilityCache = new Map<
   string,
-  { expiresAt: number; visibility: SpaceVisibility }
+  {
+    expiresAt: number;
+    visibility: SpaceVisibility;
+    /** Order in which the read that produced this entry was started. */
+    readSeq: number;
+  }
 >();
+
+/** Counts chain reads as they start: a later number is a later read. */
+let visibilityReadSeq = 0;
 
 function spaceAccessLevel(visibility: SpaceVisibility): TransparencyLevel {
   return Number(
@@ -61,7 +69,13 @@ function rememberSpaceVisibility(
   cacheKey: string,
   visibility: SpaceVisibility,
   now: number,
+  readSeq: number,
 ) {
+  // Reads of one space can overlap and finish out of order. An answer from a
+  // read that started earlier must not replace one from a read that started
+  // later: it could put PUBLIC back over a space that is now restricted.
+  const existing = visibilityCache.get(cacheKey);
+  if (existing && existing.readSeq > readSeq) return;
   // Re-inserted, so the map stays ordered from oldest to newest read.
   visibilityCache.delete(cacheKey);
   if (visibilityCache.size >= VISIBILITY_CACHE_MAX_ENTRIES) {
@@ -77,6 +91,7 @@ function rememberSpaceVisibility(
   visibilityCache.set(cacheKey, {
     expiresAt: now + VISIBILITY_CACHE_TTL_MS,
     visibility,
+    readSeq,
   });
 }
 
@@ -105,8 +120,10 @@ async function readSpaceVisibility(
     return cached.visibility;
   }
 
+  visibilityReadSeq += 1;
+  const readSeq = visibilityReadSeq;
   const visibility = await fetchSpaceVisibility(spaceIdBigInt);
-  rememberSpaceVisibility(cacheKey, visibility, Date.now());
+  rememberSpaceVisibility(cacheKey, visibility, Date.now(), readSeq);
   return visibility;
 }
 
