@@ -118,3 +118,40 @@ it('asks for the token at once for a restored session', async () => {
   await waitFor(() => expect(result.current.matrixToken).toEqual(token));
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
+
+it('gives an explicit refresh its token while a sign-in is settling', async () => {
+  const fetchMock = vi.fn(async () => Response.json(token));
+  vi.stubGlobal('fetch', fetchMock);
+  auth.isPostLoginHold = true;
+  const { result } = renderHook(() => useMatrixToken(), {
+    wrapper: freshCache,
+  });
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  // A client that is already running met a rejected token. "Nothing" here
+  // would read as "no session" and leave it on the rejected token.
+  let refreshed: unknown;
+  await act(async () => {
+    refreshed = await result.current.refreshMatrixToken();
+  });
+  expect(refreshed).toEqual(token);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('reports a failed explicit refresh while a sign-in is settling', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('down', { status: 503 })),
+  );
+  auth.isPostLoginHold = true;
+  const { result } = renderHook(() => useMatrixToken(), {
+    wrapper: freshCache,
+  });
+  await act(async () => {
+    await expect(result.current.refreshMatrixToken()).rejects.toThrow('503');
+  });
+});

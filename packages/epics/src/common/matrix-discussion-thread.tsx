@@ -16,6 +16,7 @@ import {
   firstLineForReplyPreview,
   HYPHA_ROOM_TYPES,
   MatrixRoomMembersOnlyError,
+  MatrixRoomNotSyncedError,
   Message,
   stripMatrixReplyFallback,
   useJwt,
@@ -59,6 +60,14 @@ import { buildSpaceRosterMentionCandidates } from './human-chat-panel/build-spac
 import { resolveSpaceDisplayLogoUrl } from '../spaces/utils/resolve-space-display-logo-url';
 import { useAgentRepliesEnabled } from './action-capabilities';
 import { loadSpaceMembers } from './load-space-members';
+
+/**
+ * How long after a failed open the thread tries again by itself, once per
+ * entry. Opening depends on a chat session that may still be settling (a
+ * token the homeserver has just replaced, a first sync still running); the
+ * failure used to stay on screen until the page was reloaded.
+ */
+export const DISCUSSION_OPEN_RETRY_DELAYS_MS = [1_500, 4_000] as const;
 
 type PanelMessage = {
   id: string;
@@ -285,6 +294,45 @@ export function MatrixDiscussionThread({
     null,
   );
   const [composerError, setComposerError] = React.useState<string | null>(null);
+
+  // A failed open is tried again a bounded number of times before it is shown.
+  const [openRetry, setOpenRetry] = React.useState(0);
+  const openRetriesRef = React.useRef(0);
+  const openRetryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  /** True when another try was scheduled; false when there are none left. */
+  const scheduleOpenRetry = React.useCallback((): boolean => {
+    if (openRetryTimerRef.current !== null) return true;
+    const delay = DISCUSSION_OPEN_RETRY_DELAYS_MS[openRetriesRef.current];
+    if (delay === undefined) return false;
+    openRetriesRef.current += 1;
+    openRetryTimerRef.current = setTimeout(() => {
+      openRetryTimerRef.current = null;
+      setOpenRetry((count) => count + 1);
+    }, delay);
+    return true;
+  }, []);
+  /** What to show for a failed open, or nothing while another try is due. */
+  const reportOpenFailure = React.useCallback(
+    (error: unknown, unavailable: string, membersOnly: string) => {
+      // A refusal is an answer, not a failure: trying again changes nothing.
+      if (error instanceof MatrixRoomMembersOnlyError) {
+        setProvisionError(membersOnly);
+        return;
+      }
+      if (!scheduleOpenRetry()) setProvisionError(unavailable);
+    },
+    [scheduleOpenRetry],
+  );
+  React.useEffect(() => {
+    return () => {
+      if (openRetryTimerRef.current !== null) {
+        clearTimeout(openRetryTimerRef.current);
+        openRetryTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const refreshRoomMessages = React.useCallback((targetRoomId: string) => {
     const refreshed = getRoomMessagesRef.current(targetRoomId);
@@ -524,16 +572,36 @@ export function MatrixDiscussionThread({
         setIsLoading(true);
         const kind = roomTypeRef.current;
         // The server needs to know whose room this is to decide who may create it.
-        const created = await createRoomRef.current(
-          roomTitleRef.current,
-          kind === HYPHA_ROOM_TYPES.proposal
-            ? { roomType: kind, documentSlug: threadKey }
-            : {
-                roomType: HYPHA_ROOM_TYPES.context,
-                spaceSlug: spaceSlug ?? '',
-              },
-        );
-        const canonicalId = await joinRoomRef.current(created.roomId);
+        let createdRoomId: string;
+        try {
+          const created = await createRoomRef.current(
+            roomTitleRef.current,
+            kind === HYPHA_ROOM_TYPES.proposal
+              ? { roomType: kind, documentSlug: threadKey }
+              : {
+                  roomType: HYPHA_ROOM_TYPES.context,
+                  spaceSlug: spaceSlug ?? '',
+                },
+          );
+          createdRoomId = created.roomId;
+        } catch (error) {
+          // The room exists and the person is in it; only this browser's sync
+          // is behind. Keep it: another try would create a second room.
+          if (!(error instanceof MatrixRoomNotSyncedError)) throw error;
+          createdRoomId = error.roomId;
+        }
+        let canonicalId = createdRoomId;
+        try {
+          canonicalId = await joinRoomRef.current(createdRoomId);
+        } catch (error) {
+          if (error instanceof MatrixRoomMembersOnlyError) throw error;
+          // Created and joined on the server. The thread joins it again when
+          // it opens the room, and tries again there if that fails.
+          console.warn(
+            `[${logLabelRef.current}] join after creating the room failed`,
+            error,
+          );
+        }
         roomIdRef.current = canonicalId;
         setRoomId(canonicalId);
         return canonicalId;
@@ -542,10 +610,10 @@ export function MatrixDiscussionThread({
           `[${logLabelRef.current}] room provisioning failed`,
           error,
         );
-        setProvisionError(
-          error instanceof MatrixRoomMembersOnlyError
-            ? membersOnlyLabelRef.current
-            : unavailableLabelRef.current,
+        reportOpenFailure(
+          error,
+          unavailableLabelRef.current,
+          membersOnlyLabelRef.current,
         );
         return null;
       } finally {
@@ -555,7 +623,7 @@ export function MatrixDiscussionThread({
     })();
     pendingRoomRef.current = task;
     return task;
-  }, [spaceSlug, threadKey]);
+  }, [reportOpenFailure, spaceSlug, threadKey]);
 
   React.useEffect(() => {
     const next = initialChatRoomId?.trim() || null;
@@ -601,7 +669,8 @@ export function MatrixDiscussionThread({
     if (!chatRoomResolved || !threadKey || roomId) return;
     if (storedRoomIdRef.current) return;
     void ensureRoom();
-  }, [chatRoomResolved, ensureRoom, roomId, threadKey]);
+    // `openRetry`: a failed try runs this again when its wait is over.
+  }, [chatRoomResolved, ensureRoom, openRetry, roomId, threadKey]);
 
   // Drop the live room when the discussed entity itself changes.
   React.useEffect(() => {
@@ -704,6 +773,8 @@ export function MatrixDiscussionThread({
           setMessages((prev) => (prev.length > 0 ? prev : loaded));
         }
         hydratedRoomIdRef.current = canonicalId;
+        // Open: the next failure gets its own tries.
+        openRetriesRef.current = 0;
         await getRoomMembersRef.current(canonicalId);
         if (canonicalId !== roomIdOrAlias) setRoomId(canonicalId);
       } catch (error) {
@@ -714,10 +785,10 @@ export function MatrixDiscussionThread({
           hydratedRoomIdRef.current = null;
         }
         if (!cancelled) {
-          setProvisionError(
-            error instanceof MatrixRoomMembersOnlyError
-              ? membersOnlyLabelRef.current
-              : unavailableLabelRef.current,
+          reportOpenFailure(
+            error,
+            unavailableLabelRef.current,
+            membersOnlyLabelRef.current,
           );
         }
       } finally {
@@ -729,7 +800,8 @@ export function MatrixDiscussionThread({
     return () => {
       cancelled = true;
     };
-  }, [roomId]);
+    // `openRetry`: a failed try runs this again when its wait is over.
+  }, [openRetry, reportOpenFailure, roomId]);
 
   React.useEffect(() => {
     if (!client || !roomId) return;

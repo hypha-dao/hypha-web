@@ -4,7 +4,10 @@ import React from 'react';
 import * as MatrixSdk from 'matrix-js-sdk';
 import type { RoomMessageEventContent } from 'matrix-js-sdk/lib/@types/events';
 import { useAuthentication } from '@hypha-platform/authentication';
-import { MatrixRoomMembersOnlyError } from '../../room-errors';
+import {
+  MatrixRoomMembersOnlyError,
+  MatrixRoomNotSyncedError,
+} from '../../room-errors';
 import { MatrixTokenData, useMatrixToken } from '../hooks';
 import {
   isGroupCallSessionActive,
@@ -52,6 +55,7 @@ import { isTransientMatrixNetworkError } from '../matrix-network-errors';
 import {
   createMatrixTokenRefresher,
   createMatrixTokenRefreshFetch,
+  sendWithMatrixTokenRefresh,
   uploadWithMatrixTokenRefresh,
 } from '../matrix-token-refresh-fetch';
 import { publishMatrixValue } from './matrix-context';
@@ -1296,7 +1300,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
         }
         await new Promise((r) => setTimeout(r, 50));
       }
-      throw new Error('Room not available in Matrix client after creation');
+      throw new MatrixRoomNotSyncedError(roomId);
     },
     [client, readAuthToken],
   );
@@ -1533,6 +1537,20 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
     [client],
   );
 
+  /**
+   * A token asked for now, for a send the person is waiting on: not held back by the cooldown
+   * that spares background requests. False when there is none for this client's account.
+   */
+  const renewTokenForSend = React.useCallback(
+    async (sendingClient: MatrixSdk.MatrixClient): Promise<boolean> => {
+      const token = await tokenRefresher.refresh();
+      if (!token || token.userId !== sendingClient.getUserId()) return false;
+      sendingClient.setAccessToken(token.accessToken);
+      return true;
+    },
+    [tokenRefresher],
+  );
+
   const sendMessage = React.useCallback(
     async ({
       roomId,
@@ -1546,6 +1564,13 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
       if (!client) {
         throw new Error('Client should be specified');
       }
+      // A send the homeserver refused for its token is repeated once with a
+      // token asked for now. Nothing was sent by the refused attempt.
+      const sendRoomEvent = ((...args: Parameters<typeof client.sendEvent>) =>
+        sendWithMatrixTokenRefresh(
+          () => client.sendEvent(...args),
+          () => renewTokenForSend(client),
+        )) as typeof client.sendEvent;
       if (!roomId?.trim()) {
         return {};
       }
@@ -1667,7 +1692,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
                 }
               : base;
             throwIfAborted(signal);
-            const sendResult = await client.sendEvent(
+            const sendResult = await sendRoomEvent(
               roomId,
               EventType.RoomMessage,
               mergeMatrixMentionsIntoContent(
@@ -1707,7 +1732,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
                 }
               : combined;
             throwIfAborted(signal);
-            const sendResult = await client.sendEvent(
+            const sendResult = await sendRoomEvent(
               roomId,
               EventType.RoomMessage,
               mergeMatrixMentionsIntoContent(
@@ -1744,7 +1769,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
             message,
           );
           throwIfAborted(signal);
-          const sendResult = await client.sendEvent(
+          const sendResult = await sendRoomEvent(
             roomId,
             EventType.RoomMessage,
             mergeMatrixMentionsIntoContent(
@@ -1767,7 +1792,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
           const textPayload =
             matrixTextEventContentWithOptionalFormatting(message);
           throwIfAborted(signal);
-          const sendResult = await client.sendEvent(
+          const sendResult = await sendRoomEvent(
             roomId,
             EventType.RoomMessage,
             mergeMatrixMentionsIntoContent(
@@ -1789,7 +1814,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
         const textPayload =
           matrixTextEventContentWithOptionalFormatting(message);
         throwIfAborted(signal);
-        const sendResult = await client.sendEvent(
+        const sendResult = await sendRoomEvent(
           roomId,
           EventType.RoomMessage,
           mergeMatrixMentionsIntoContent(
@@ -1811,7 +1836,7 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
         );
       }
     },
-    [client],
+    [client, renewTokenForSend],
   );
 
   const editRoomMessage = React.useCallback(

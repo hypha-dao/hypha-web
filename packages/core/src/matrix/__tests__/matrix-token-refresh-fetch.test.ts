@@ -3,7 +3,9 @@ import { createClient, type MatrixClient } from 'matrix-js-sdk';
 import {
   createMatrixTokenRefresher,
   createMatrixTokenRefreshFetch,
+  isMatrixTokenRejection,
   MATRIX_TOKEN_REFRESH_COOLDOWN_MS,
+  sendWithMatrixTokenRefresh,
   uploadWithMatrixTokenRefresh,
 } from '../client/matrix-token-refresh-fetch';
 
@@ -38,6 +40,7 @@ function setup(
       if (synced > 1) return new Promise<Response>(() => undefined);
       return json(200, { next_batch: 's1', rooms: {} });
     }
+    if (path.includes('/send/')) return json(200, { event_id: '$sent' });
     return json(200, { user_id: '@a:test' });
   });
   const request = vi.fn(requestToken);
@@ -351,5 +354,159 @@ describe('uploadWithMatrixTokenRefresh', () => {
     expect(upload).toHaveBeenCalledTimes(1);
     expect(sent).toHaveLength(0);
     expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe('sendWithMatrixTokenRefresh', () => {
+  const message = { msgtype: 'm.text', body: 'hello' } as never;
+  const sendTo = (client: MatrixClient) => () =>
+    client.sendEvent('!room:test', 'm.room.message' as never, message);
+  /** What the provider does for a send: a token asked for now, given to the client. */
+  const renewWith =
+    (
+      client: MatrixClient,
+      refresher: { refresh: () => Promise<Token | null> },
+    ) =>
+    async () => {
+      const token = await refresher.refresh();
+      if (!token) return false;
+      client.setAccessToken(token.accessToken);
+      return true;
+    };
+  const sendsOf = (sent: { path: string; token: string }[]) =>
+    sent.filter((s) => s.path.includes('/send/')).map((s) => s.token);
+
+  it('a plain send fails during the cooldown of a refresh that failed a moment ago', async () => {
+    const requestToken = vi
+      .fn<[], Promise<Token>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ accessToken: 'new' });
+    const { client, sent, request, refresher } = setup(requestToken);
+    // A background request met the rejected token first; its refresh failed.
+    await expect(client.whoami()).rejects.toThrow('token refresh failed');
+    expect(request).toHaveBeenCalledTimes(1);
+
+    // Without a refresh of its own the send fails on the rejected token, and
+    // no new token is asked for until the cooldown ends.
+    sent.length = 0;
+    const outcome = sendTo(client)().then(
+      () => 'sent',
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(MATRIX_TOKEN_REFRESH_COOLDOWN_MS - 1);
+    expect(isMatrixTokenRejection(await outcome)).toBe(true);
+    expect(new Set(sendsOf(sent))).toEqual(new Set(['Bearer old']));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(refresher).toBeDefined();
+  });
+
+  it('gives a send one refresh of its own and repeats it once', async () => {
+    const requestToken = vi
+      .fn<[], Promise<Token>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ accessToken: 'new' });
+    const { client, sent, request, refresher } = setup(requestToken);
+    await expect(client.whoami()).rejects.toThrow('token refresh failed');
+    sent.length = 0;
+
+    const answer = await sendWithMatrixTokenRefresh(
+      sendTo(client),
+      renewWith(client, refresher),
+    );
+
+    expect(answer.event_id).toBe('$sent');
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(sendsOf(sent)).toEqual(['Bearer old', 'Bearer new']);
+    expect(client.getAccessToken()).toBe('new');
+  });
+
+  it('gets a refresh after the homeserver rejected two new tokens in 15 s', async () => {
+    const requestToken = vi
+      .fn<[], Promise<Token>>()
+      .mockResolvedValueOnce({ accessToken: 'stale-1' })
+      .mockResolvedValueOnce({ accessToken: 'stale-2' })
+      .mockResolvedValue({ accessToken: 'new' });
+    const { client, request, refresher } = setup(requestToken);
+    // Two replacements were rejected in turn (another session of the same
+    // account replaced them): `fetchFn` asks for no third one for 15 s.
+    await expect(client.whoami()).rejects.toBeDefined();
+    await expect(client.whoami()).rejects.toThrow('token refresh failed');
+    expect(request).toHaveBeenCalledTimes(2);
+
+    const answer = await sendWithMatrixTokenRefresh(
+      sendTo(client),
+      renewWith(client, refresher),
+    );
+    expect(answer.event_id).toBe('$sent');
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not repeat a send that failed for another reason', async () => {
+    const failure = Object.assign(new Error('Too large'), {
+      errcode: 'M_TOO_LARGE',
+    });
+    const send = vi.fn(async () => {
+      throw failure;
+    });
+    const renew = vi.fn(async () => true);
+    await expect(sendWithMatrixTokenRefresh(send, renew)).rejects.toBe(failure);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(renew).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['gives no token', async () => false],
+    [
+      'fails',
+      async () => {
+        throw new Error('offline');
+      },
+    ],
+  ])(
+    'reports the rejected send when the refresh %s',
+    async (_name, renewToken) => {
+      const rejection = Object.assign(new Error('Unknown token'), {
+        errcode: 'M_UNKNOWN_TOKEN',
+      });
+      const send = vi.fn(async () => {
+        throw rejection;
+      });
+      await expect(sendWithMatrixTokenRefresh(send, renewToken)).rejects.toBe(
+        rejection,
+      );
+      expect(send).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('repeats the send once only', async () => {
+    const rejection = { errcode: 'M_UNKNOWN_TOKEN' };
+    const send = vi.fn(async () => {
+      throw rejection;
+    });
+    const renew = vi.fn(async () => true);
+    await expect(sendWithMatrixTokenRefresh(send, renew)).rejects.toBe(
+      rejection,
+    );
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(renew).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('isMatrixTokenRejection', () => {
+  it.each([
+    [{ errcode: 'M_UNKNOWN_TOKEN' }, true],
+    [{ data: { errcode: 'M_UNKNOWN_TOKEN' } }, true],
+    [
+      new Error('fetch failed', {
+        cause: new Error('Matrix token refresh failed'),
+      }),
+      true,
+    ],
+    [{ errcode: 'M_FORBIDDEN' }, false],
+    [new Error('fetch failed', { cause: new Error('offline') }), false],
+    [null, false],
+    ['Unknown token', false],
+  ])('%o -> %s', (error, expected) => {
+    expect(isMatrixTokenRejection(error)).toBe(expected);
   });
 });

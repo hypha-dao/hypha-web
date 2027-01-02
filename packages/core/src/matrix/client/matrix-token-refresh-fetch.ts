@@ -7,6 +7,10 @@ export const MATRIX_TOKEN_REFRESH_COOLDOWN_MS = 15_000;
  */
 const MAX_REPLACEMENTS_PER_COOLDOWN = 2;
 
+/** What `fetchFn` throws when the homeserver rejected the token and no new one could be had. */
+export const MATRIX_TOKEN_REFRESH_FAILED_MESSAGE =
+  'Matrix token refresh failed';
+
 type MatrixToken = { accessToken: string; userId?: string };
 
 export type MatrixTokenRefresher<T extends MatrixToken> = {
@@ -148,7 +152,7 @@ export function createMatrixTokenRefreshFetch({
     try {
       token = await replaceToken(sent);
     } catch (error) {
-      throw new Error('Matrix token refresh failed', { cause: error });
+      throw new Error(MATRIX_TOKEN_REFRESH_FAILED_MESSAGE, { cause: error });
     }
     if (!token) return response;
     onNewToken(token);
@@ -181,5 +185,65 @@ export async function uploadWithMatrixTokenRefresh<R>(
     // A stopped client was replaced, perhaps by another account's: do not upload as the old one.
     if (signal?.aborted || !client.clientRunning) throw error;
     return upload();
+  }
+}
+
+/**
+ * True when a request failed because the homeserver rejected the token: the 401 itself
+ * (M_UNKNOWN_TOKEN), or the failed refresh `fetchFn` reports in its place, which the SDK wraps
+ * as a lost connection.
+ */
+export function isMatrixTokenRejection(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  while (current && typeof current === 'object' && !seen.has(current)) {
+    seen.add(current);
+    const { errcode, data, message, cause } = current as {
+      errcode?: unknown;
+      data?: { errcode?: unknown } | null;
+      message?: unknown;
+      cause?: unknown;
+    };
+    if (errcode === 'M_UNKNOWN_TOKEN' || data?.errcode === 'M_UNKNOWN_TOKEN') {
+      return true;
+    }
+    if (
+      typeof message === 'string' &&
+      message.includes(MATRIX_TOKEN_REFRESH_FAILED_MESSAGE)
+    ) {
+      return true;
+    }
+    current = cause;
+  }
+  return false;
+}
+
+/**
+ * Send, and when the homeserver rejected the token, send once more with a token asked for now.
+ *
+ * `fetchFn` already replaces a rejected token, but it spares the server: a refresh that failed
+ * is not repeated for 15 s, and only two replacements are made in that time. A person pressing
+ * Send is not background work, so their send gets one refresh of its own. Any other failure,
+ * a refresh that fails or gives no token, and a second rejection are thrown as the first was.
+ *
+ * Only for a request that left nothing behind when it was rejected (an event send).
+ */
+export async function sendWithMatrixTokenRefresh<R>(
+  send: () => Promise<R>,
+  /** Gives the client a new token. False when there is none for its account. */
+  renewToken: () => Promise<boolean>,
+): Promise<R> {
+  try {
+    return await send();
+  } catch (error) {
+    if (!isMatrixTokenRejection(error)) throw error;
+    let renewed = false;
+    try {
+      renewed = await renewToken();
+    } catch {
+      // The send failed for its token; that is the error to report.
+    }
+    if (!renewed) throw error;
+    return send();
   }
 }

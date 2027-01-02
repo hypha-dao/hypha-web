@@ -98,10 +98,14 @@ export const useMatrixToken = () => {
    */
   const refreshMatrixToken = React.useCallback(async () => {
     if (!endpoint || !jwt) return undefined;
+    // Held after a sign-in, the request has no key: a bound `mutate` then
+    // resolves with nothing without waiting for the request, and the caller
+    // would take that for "no session". The token is asked for all the same.
+    if (held) return requestMatrixToken(endpoint, jwt);
     return mutateMatrixToken(requestMatrixToken(endpoint, jwt), {
       revalidate: false,
     });
-  }, [endpoint, jwt, mutateMatrixToken]);
+  }, [endpoint, held, jwt, mutateMatrixToken]);
 
   // SWR's own error: a successful `refreshMatrixToken` clears it too.
   const error =
