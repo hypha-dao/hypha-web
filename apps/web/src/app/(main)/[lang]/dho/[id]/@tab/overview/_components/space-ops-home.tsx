@@ -3,7 +3,10 @@
 import { useLayoutEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSpaceBySlug } from '@hypha-platform/core/client';
-import { spaceScreenShowsBanner } from '@hypha-platform/core/space/screen-layout';
+import {
+  spaceScreenShowsBanner,
+  type SpaceScreenLayoutInput,
+} from '@hypha-platform/core/space/screen-layout';
 import { namedSpaceScreen } from '@hypha-platform/epics';
 import { cn } from '@hypha-platform/ui-utils';
 import { TabScreenTitle } from '../../_components/tab-screen-title';
@@ -20,10 +23,21 @@ import { SpaceDashboard } from './space-dashboard';
  * banner). Settings live on the banner / sticky chrome (or the profile menu
  * when the banner is off) — not again on the first dashboard tile.
  */
-export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
+export function SpaceOpsHome({
+  spaceSlug,
+  initialScreenLayout,
+}: {
+  spaceSlug: string;
+  /** The saved layout from the page's server render, until the space request answers. */
+  initialScreenLayout?: SpaceScreenLayoutInput | null;
+}) {
   const tCommon = useTranslations('Common');
   const locale = useLocale();
   const { space } = useSpaceBySlug(spaceSlug);
+  const screenLayout =
+    space?.screenLayout !== undefined
+      ? space.screenLayout
+      : initialScreenLayout;
   const [isMobileViewport, setIsMobileViewport] = useState(false);
 
   useLayoutEffect(() => {
@@ -34,7 +48,7 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
     return () => mq.removeEventListener('change', apply);
   }, []);
 
-  const bannerOn = spaceScreenShowsBanner(space?.screenLayout, {
+  const bannerOn = spaceScreenShowsBanner(screenLayout, {
     mobile: isMobileViewport,
   });
 
@@ -49,7 +63,7 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
         title={namedSpaceScreen(
           'overview',
           tCommon('overview'),
-          space?.screenLayout,
+          screenLayout,
           locale,
         )}
       />
@@ -57,6 +71,7 @@ export function SpaceOpsHome({ spaceSlug }: { spaceSlug: string }) {
         spaceSlug={spaceSlug}
         showBanner={bannerOn}
         mobileLayout={isMobileViewport}
+        initialScreenLayout={initialScreenLayout}
       />
     </div>
   );

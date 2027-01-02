@@ -27,6 +27,7 @@ import {
   visibleOverviewRailSections,
   visibleOverviewSections,
   type SpaceOverviewSectionKey,
+  type SpaceScreenLayoutInput,
 } from '@hypha-platform/core/space/screen-layout';
 import { cn } from '@hypha-platform/ui-utils';
 import {
@@ -557,8 +558,15 @@ export function SpaceDashboard({
   spaceSlug,
   showBanner = true,
   mobileLayout = false,
+  initialScreenLayout,
 }: {
   spaceSlug: string;
+  /**
+   * The space's saved layout as the page's server render read it. Used until
+   * the space request answers, so the screen opens on the saved sections
+   * instead of the default ones.
+   */
+  initialScreenLayout?: SpaceScreenLayoutInput | null;
   /** When false, sticky columns clear only the menu — no secondary chrome. */
   showBanner?: boolean;
   /** Below `xl` (mobile menu) — honour overview `hiddenMobile`. */
@@ -572,7 +580,11 @@ export function SpaceDashboard({
   const { person } = useMe();
   const { getAccessToken } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug);
-  const noun = useSpaceNoun(space);
+  const screenLayout =
+    space?.screenLayout !== undefined
+      ? space.screenLayout
+      : initialScreenLayout;
+  const noun = useSpaceNoun({ screenLayout });
   // Phone sections until the real width is known. The server and the first
   // client render agree, so a phone does not start the desktop catalog,
   // agreement dump, or treasury read before paint.
@@ -600,20 +612,20 @@ export function SpaceDashboard({
   // has none of its shell, so the section is left out there.
   const aiAskEnabled = useAiAskEnabled();
   const mainSections = visibleOverviewMainSections(
-    space?.screenLayout,
+    screenLayout,
     overviewVisibility,
   ).filter((section) => aiAskEnabled || section !== 'ask');
   const railSections = visibleOverviewRailSections(
-    space?.screenLayout,
+    screenLayout,
     overviewVisibility,
   ).filter((section) => aiAskEnabled || section !== 'ask');
   const visibleLayoutSections = visibleOverviewSections(
-    space?.screenLayout,
+    screenLayout,
     overviewVisibility,
   ).filter((section) => aiAskEnabled || section !== 'ask');
   const showPeopleTitle = shouldShowOverviewPeopleTitle(visibleLayoutSections);
   const overviewTitle = (key: SpaceOverviewSectionKey) => {
-    const labels = space?.screenLayout?.overview?.labels;
+    const labels = screenLayout?.overview?.labels;
     if (!labels?.[key]) return undefined;
     const text = resolveSpaceOverviewLabel(labels, key, locale, '').trim();
     return text || undefined;
@@ -1017,6 +1029,7 @@ export function SpaceDashboard({
           spaceSlug={spaceSlug}
           part="around"
           title={overviewTitle('around')}
+          initialScreenLayout={initialScreenLayout}
           variant={placement === 'rail' ? 'rail' : 'strip'}
         />
       );
@@ -1028,6 +1041,7 @@ export function SpaceDashboard({
           spaceSlug={spaceSlug}
           part="ask"
           title={overviewTitle('ask')}
+          initialScreenLayout={initialScreenLayout}
           variant={placement === 'rail' ? 'rail' : 'strip'}
         />
       );

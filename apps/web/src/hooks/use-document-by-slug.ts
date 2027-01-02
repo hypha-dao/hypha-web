@@ -10,14 +10,17 @@ type UseDocumentBySlugReturn = {
   mutate: () => void;
 };
 
+export const documentBySlugEndpoint = (documentSlug: string) =>
+  `/api/v1/documents/${encodeURIComponent(documentSlug)}/`;
+
 export const useDocumentBySlug = (
   documentSlug: string,
 ): UseDocumentBySlugReturn => {
   const endpoint = React.useMemo(
-    () => `/api/v1/documents/${encodeURIComponent(documentSlug)}/`,
+    () => documentBySlugEndpoint(documentSlug),
     [documentSlug],
   );
-  const { data: document, isLoading } = useSWR(
+  const { data: document, isLoading: isRequesting } = useSWR(
     [endpoint],
     ([endpoint]) => fetchJson<Document>(endpoint, undefined, 'document'),
     {
@@ -26,6 +29,9 @@ export const useDocumentBySlug = (
       refreshWhenHidden: false,
     },
   );
+  // A document the page came with (an SWR fallback) is already on screen while
+  // the request that refreshes it runs: that is not loading.
+  const isLoading = isRequesting && document === undefined;
   const manualMutate = React.useCallback(() => {
     mutate([endpoint]);
   }, [endpoint]);

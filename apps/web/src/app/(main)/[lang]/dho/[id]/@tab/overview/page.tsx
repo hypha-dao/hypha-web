@@ -8,6 +8,7 @@ import {
 // file that reaches that part loads every browser module in it with the page.
 import { ApplyAppLayoutFromQuery } from '@hypha-platform/epics/apply-app-layout-from-query';
 
+import { readSpaceAccessForPage } from '@web/lib/space-access-seed';
 import { getSpaceShell } from '@web/lib/space-shell';
 
 import { TabLoadingSkeleton } from '../_components/tab-loading-skeleton';
@@ -35,6 +36,11 @@ export default async function OrganisationPage(props: PageProps) {
   const shell = await getSpaceShell(id);
   const web3SpaceId =
     typeof shell?.web3SpaceId === 'number' ? shell.web3SpaceId : undefined;
+  // Read here while the scripts load, and sent when it answers without
+  // holding the page: a public space then opens without waiting for the
+  // browser's own read of the same value.
+  const initialAccess =
+    web3SpaceId === undefined ? undefined : readSpaceAccessForPage(web3SpaceId);
 
   return (
     <>
@@ -57,11 +63,15 @@ export default async function OrganisationPage(props: PageProps) {
         spaceId={web3SpaceId}
         spaceSlug={id}
         holdWhilePending
+        initialAccess={initialAccess}
         pendingFallback={
           <TabLoadingSkeleton layout="overview" showTitle={false} />
         }
       >
-        <SpaceOpsHome spaceSlug={id} />
+        <SpaceOpsHome
+          spaceSlug={id}
+          initialScreenLayout={shell?.screenLayout}
+        />
       </SpaceTabAccessWrapper>
     </>
   );

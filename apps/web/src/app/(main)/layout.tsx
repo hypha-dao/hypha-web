@@ -4,6 +4,7 @@ import { extractRouterConfig } from 'uploadthing/server';
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
+import { preconnect } from 'react-dom';
 
 import { hyphaFontVariables } from '@web/lib/hypha-fonts';
 
@@ -141,6 +142,10 @@ export default async function RootLayout({
   let footerPrivacyPolicyLabel = 'Privacy Policy';
   let bootRootLabel = 'Opening Hypha';
   let bootSpaceLabelTemplate = 'Opening {name}';
+
+  // Every visit asks Privy whether there is a session, with credentials, once
+  // the scripts have run. Open the connection while they load.
+  preconnect('https://auth.privy.io');
 
   // A `privy-` cookie is a session, also one the page itself cannot read.
   // Without any, and with an empty browser store, the visitor is signed out

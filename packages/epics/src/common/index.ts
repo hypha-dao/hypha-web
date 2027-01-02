@@ -339,3 +339,4 @@ export {
 } from './use-after-idle';
 export * from './composer';
 export * from './action-capabilities';
+export { usePromiseValue } from './use-promise-value';
