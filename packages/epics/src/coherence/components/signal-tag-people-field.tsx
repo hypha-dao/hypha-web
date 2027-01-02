@@ -210,6 +210,7 @@ export function SignalTagPeopleField({
                   matrixUserId={candidate.userId}
                   matrixFallbackLabel={candidate.displayLabel}
                   matrixFallbackAvatarUrl={candidate.avatarUrl}
+                  profileLoaded={candidate.profileLoaded}
                   isActive={index === activeIndex}
                   className="!flex !w-full !justify-start !px-3 !text-left [&_span]:!text-left"
                   onPick={() => addTag(candidate.userId)}

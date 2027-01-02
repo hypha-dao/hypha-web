@@ -20,50 +20,9 @@ import {
   HumanChatPanelChatBar,
   type ChatMentionCandidate,
 } from '../../common/human-chat-panel';
-import {
-  matrixMemberDisplayLabel,
-  shortenMatrixIdForDisplay,
-} from '../../common/human-chat-panel/matrix-room-member-display';
-import {
-  sanitizeMentionDisplayLabel,
-  wireComposerPlainForMatrixSend,
-} from '../../common/human-chat-panel/human-chat-display-mention';
-
-/** Sanitized labels shared by multiple members need a disambiguated composer token + map key. */
-function computeDuplicateSanitizedDisplayKeys(
-  mentionLabelByUserId: ReadonlyMap<string, string>,
-): Set<string> {
-  const counts = new Map<string, number>();
-  for (const label of mentionLabelByUserId.values()) {
-    const key = sanitizeMentionDisplayLabel(label);
-    if (!key) continue;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  const duplicateKeys = new Set<string>();
-  for (const [key, count] of counts) {
-    if (count > 1) duplicateKeys.add(key);
-  }
-  return duplicateKeys;
-}
-
-function disambiguatedMentionTokenKey(
-  userId: string,
-  displayLabel: string,
-  duplicateKeys: ReadonlySet<string>,
-): string {
-  let key = sanitizeMentionDisplayLabel(displayLabel);
-  if (!key) return '';
-  if (!duplicateKeys.has(key)) return key;
-  const stem = shortenMatrixIdForDisplay(userId).replace(/^@/, '').trim();
-  const short =
-    stem.length <= 26 ? stem : `${stem.slice(0, 12)}...${stem.slice(-8)}`;
-  const stableSuffix = userId.replace(/^@/, '').trim().slice(-10);
-  key = sanitizeMentionDisplayLabel(
-    `${displayLabel} (${short}-${stableSuffix})`,
-  );
-  if (!key) return sanitizeMentionDisplayLabel(userId);
-  return key;
-}
+import { matrixMemberDisplayLabel } from '../../common/human-chat-panel/matrix-room-member-display';
+import { wireComposerPlainForMatrixSend } from '../../common/human-chat-panel/human-chat-display-mention';
+import { useMentionComposerTokens } from '../../common/human-chat-panel/use-mention-composer-tokens';
 
 export const ChatMessageInput = ({
   roomId,
@@ -111,51 +70,11 @@ export const ChatMessageInput = ({
     );
   }, [client, roomId, mentionMembershipEpoch, tChat]);
 
-  const mentionLabelByUserId = React.useMemo(
-    () =>
-      new Map(
-        mentionCandidates.map((candidate) => [
-          candidate.userId,
-          candidate.displayLabel,
-        ]),
-      ),
-    [mentionCandidates],
-  );
-
-  const duplicateSanitizedDisplayKeys = React.useMemo(
-    () => computeDuplicateSanitizedDisplayKeys(mentionLabelByUserId),
-    [mentionLabelByUserId],
-  );
-
-  /** Sanitized display label -> MXID for converting composer `@Name` tokens before Matrix send. */
-  const mentionSanitizedLabelToUserId = React.useMemo(() => {
-    const mapped = new Map<string, string>();
-    for (const [userId, label] of mentionLabelByUserId) {
-      const key = disambiguatedMentionTokenKey(
-        userId,
-        label,
-        duplicateSanitizedDisplayKeys,
-      );
-      if (!key) continue;
-      mapped.set(key, userId);
-    }
-    return mapped;
-  }, [duplicateSanitizedDisplayKeys, mentionLabelByUserId]);
-
-  const getMentionComposerLabel = React.useCallback(
-    (member: ChatMentionCandidate, resolvedComposerLabel?: string) => {
-      const label = resolvedComposerLabel?.trim() || member.displayLabel;
-      const effectiveLabels = new Map(mentionLabelByUserId);
-      effectiveLabels.set(member.userId, label);
-      const duplicatesForPick =
-        computeDuplicateSanitizedDisplayKeys(effectiveLabels);
-      return (
-        disambiguatedMentionTokenKey(member.userId, label, duplicatesForPick) ||
-        label
-      );
-    },
-    [mentionLabelByUserId],
-  );
+  const {
+    mentionSanitizedLabelToUserId,
+    getMentionComposerLabel,
+    rememberPickedMention,
+  } = useMentionComposerTokens(mentionCandidates);
 
   const mentionPickerEnabled = mentionCandidates.length > 0;
 
@@ -245,6 +164,7 @@ export const ChatMessageInput = ({
           mentionCandidates={mentionCandidates}
           mentionPickerEnabled={mentionPickerEnabled}
           getMentionComposerLabel={getMentionComposerLabel}
+          onMergeMentionDisplayLabel={rememberPickedMention}
         />
       </div>
     </div>

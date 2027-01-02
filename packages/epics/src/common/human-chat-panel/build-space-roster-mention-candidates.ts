@@ -39,6 +39,7 @@ export function buildSpaceRosterMentionCandidates({
       userId,
       displayLabel: personRosterDisplayLabel(member, unknownLabel),
       avatarUrl: member.avatarUrl ?? undefined,
+      profileLoaded: true,
     });
   }
 
@@ -112,6 +113,7 @@ export function mentionCandidatesForPersonTeam({
       avatarUrl: person?.avatarUrl ?? extra?.avatarUrl,
       nickname: person?.nickname ?? extra?.nickname,
       slug: person?.slug ?? extra?.slug,
+      profileLoaded: Boolean(person) || extra?.profileLoaded,
     });
   }
 

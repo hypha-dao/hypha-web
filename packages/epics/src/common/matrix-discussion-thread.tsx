@@ -50,12 +50,9 @@ import {
   matrixMemberDisplayLabel,
   matrixMemberDisplayLabelFromRoom,
   pickUserVisibleMemberLabel,
-  shortenMatrixIdForDisplay,
 } from './human-chat-panel/matrix-room-member-display';
-import {
-  sanitizeMentionDisplayLabel,
-  wireComposerPlainForMatrixSend,
-} from './human-chat-panel/human-chat-display-mention';
+import { wireComposerPlainForMatrixSend } from './human-chat-panel/human-chat-display-mention';
+import { useMentionComposerTokens } from './human-chat-panel/use-mention-composer-tokens';
 import { buildSpaceRosterMentionCandidates } from './human-chat-panel/build-space-roster-mention-candidates';
 import { resolveSpaceDisplayLogoUrl } from '../spaces/utils/resolve-space-display-logo-url';
 import { useAgentRepliesEnabled } from './action-capabilities';
@@ -148,41 +145,6 @@ type EditDraft = {
   messageId: string;
   excerpt: string;
 };
-
-function computeDuplicateSanitizedDisplayKeys(
-  mentionLabelByUserId: ReadonlyMap<string, string>,
-): Set<string> {
-  const counts = new Map<string, number>();
-  for (const label of mentionLabelByUserId.values()) {
-    const key = sanitizeMentionDisplayLabel(label);
-    if (!key) continue;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  const duplicateKeys = new Set<string>();
-  for (const [key, count] of counts) {
-    if (count > 1) duplicateKeys.add(key);
-  }
-  return duplicateKeys;
-}
-
-function disambiguatedMentionTokenKey(
-  userId: string,
-  displayLabel: string,
-  duplicateKeys: ReadonlySet<string>,
-): string {
-  let key = sanitizeMentionDisplayLabel(displayLabel);
-  if (!key) return '';
-  if (!duplicateKeys.has(key)) return key;
-  const stem = shortenMatrixIdForDisplay(userId).replace(/^@/, '').trim();
-  const short =
-    stem.length <= 26 ? stem : `${stem.slice(0, 12)}...${stem.slice(-8)}`;
-  const stableSuffix = userId.replace(/^@/, '').trim().slice(-10);
-  key = sanitizeMentionDisplayLabel(
-    `${displayLabel} (${short}-${stableSuffix})`,
-  );
-  if (!key) return sanitizeMentionDisplayLabel(userId);
-  return key;
-}
 
 function plainFromPanelMessage(message: PanelMessage): string {
   const textParts =
@@ -881,50 +843,12 @@ export function MatrixDiscussionThread({
     savedRoomId,
   ]);
 
-  const mentionLabelByUserId = React.useMemo(
-    () =>
-      new Map(
-        mentionCandidates.map((candidate) => [
-          candidate.userId,
-          candidate.displayLabel,
-        ]),
-      ),
-    [mentionCandidates],
-  );
-
-  const duplicateSanitizedDisplayKeys = React.useMemo(
-    () => computeDuplicateSanitizedDisplayKeys(mentionLabelByUserId),
-    [mentionLabelByUserId],
-  );
-
-  const mentionSanitizedLabelToUserId = React.useMemo(() => {
-    const mapped = new Map<string, string>();
-    for (const [userId, label] of mentionLabelByUserId) {
-      const key = disambiguatedMentionTokenKey(
-        userId,
-        label,
-        duplicateSanitizedDisplayKeys,
-      );
-      if (!key) continue;
-      mapped.set(key, userId);
-    }
-    return mapped;
-  }, [duplicateSanitizedDisplayKeys, mentionLabelByUserId]);
-
-  const getMentionComposerLabel = React.useCallback(
-    (member: ChatMentionCandidate, resolvedComposerLabel?: string) => {
-      const label = resolvedComposerLabel?.trim() || member.displayLabel;
-      const effectiveLabels = new Map(mentionLabelByUserId);
-      effectiveLabels.set(member.userId, label);
-      const duplicatesForPick =
-        computeDuplicateSanitizedDisplayKeys(effectiveLabels);
-      return (
-        disambiguatedMentionTokenKey(member.userId, label, duplicatesForPick) ||
-        label
-      );
-    },
-    [mentionLabelByUserId],
-  );
+  const {
+    mentionLabelByUserId,
+    mentionSanitizedLabelToUserId,
+    getMentionComposerLabel,
+    rememberPickedMention,
+  } = useMentionComposerTokens(mentionCandidates);
 
   const handleReplyToMessage = React.useCallback(
     (messageId: string) => {
@@ -1283,6 +1207,7 @@ export function MatrixDiscussionThread({
           mentionCandidates={mentionCandidates}
           mentionPickerEnabled={mentionCandidates.length > 0}
           getMentionComposerLabel={getMentionComposerLabel}
+          onMergeMentionDisplayLabel={rememberPickedMention}
           draftAttachments={draftAttachments}
           onDraftAttachmentsChange={setDraftAttachments}
           composerLocked={false}

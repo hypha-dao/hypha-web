@@ -137,6 +137,7 @@ export function SpaceQuestChatBody({
         userId: `@member_${member.personId}:hypha.local`,
         displayLabel: member.name,
         avatarUrl: member.avatarUrl ?? undefined,
+        profileLoaded: true,
       }));
     const logoUrl = resolveSpaceDisplayLogoUrl(
       space,
