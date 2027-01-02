@@ -23,6 +23,7 @@ const personSchema = z.object({
 
 export const questDraftListItemSchema = z.object({
   id: z.number(),
+  uid: z.string().describe(F.uid),
   url: z.string().describe(F.url),
   updatedAt: z.string(),
   viewer: z.object({ isAuthor: z.boolean() }),
@@ -124,6 +125,7 @@ export function presentQuestDraftListItem(
 ): QuestDraftListPresented {
   return {
     id: item.id,
+    uid: item.uid,
     url,
     updatedAt: item.updatedAt,
     viewer: item.viewer,

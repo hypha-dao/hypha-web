@@ -21,6 +21,8 @@ export type QuestDraftPerson = {
 
 export type QuestDraftListItem = {
   id: number;
+  /** Permanent quest id, shared with the first quest made from this draft. */
+  uid: string;
   spaceSlug: string;
   title: string;
   updatedAt: string;
@@ -123,6 +125,7 @@ export async function presentQuestDraftDetail(
     authorName: string;
     viewerPersonId: number;
     id: number;
+    uid: string;
     updatedAt: string;
     draft: StoredDraft;
   },
@@ -134,6 +137,7 @@ export async function presentQuestDraftDetail(
   const draft = args.draft;
   return {
     id: args.id,
+    uid: args.uid,
     spaceSlug: args.spaceSlug,
     title: draft.name,
     updatedAt: args.updatedAt,

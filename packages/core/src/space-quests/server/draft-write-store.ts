@@ -1,6 +1,7 @@
 import { and, count, desc, eq, sql } from 'drizzle-orm';
 import { spaceQuestDrafts } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
+import { newQuestUid } from '../quest-uid';
 
 /**
  * The quest-draft write of an AI client (#2610 batch 4b). The app's own draft save
@@ -81,6 +82,7 @@ export async function createQuestDraftUnlessDuplicate(
     const [row] = await tx
       .insert(spaceQuestDrafts)
       .values({
+        uid: newQuestUid(),
         spaceId: draft.spaceId,
         authorPersonId: draft.authorPersonId,
         name: draft.name,

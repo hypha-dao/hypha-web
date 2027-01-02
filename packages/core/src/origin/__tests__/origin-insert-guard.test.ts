@@ -22,6 +22,7 @@ const ALLOWED = new Set([
   'packages/core/src/features/__tests__/list-quests.db.integration.test.ts',
   'packages/core/src/features/__tests__/channel-person.db.integration.test.ts',
   'packages/core/src/features/__tests__/signal-ids.db.integration.test.ts',
+  'packages/core/src/space-quests/server/__tests__/quest-uid.db.integration.test.ts',
 ]);
 
 const TYPESCRIPT_INSERT =

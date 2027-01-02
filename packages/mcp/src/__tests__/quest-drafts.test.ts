@@ -32,6 +32,7 @@ const listed: ListQuestDraftsData = {
   items: [
     {
       id: 42,
+      uid: 'quest_01h455vb4pex5vsknk084sn02q',
       spaceSlug: 'alpha',
       title: 'Clean water',
       updatedAt: '2026-12-01T00:00:00.000Z',
@@ -44,6 +45,7 @@ const listed: ListQuestDraftsData = {
 
 const detail = (over: Partial<QuestDraftDetail> = {}): QuestDraftDetail => ({
   id: 42,
+  uid: 'quest_01h455vb4pex5vsknk084sn02q',
   spaceSlug: 'alpha',
   title: 'Clean water',
   updatedAt: '2026-12-01T00:00:00.000Z',
@@ -122,6 +124,7 @@ describe('hypha_list_quest_drafts', () => {
       items: [
         {
           id: 42,
+          uid: 'quest_01h455vb4pex5vsknk084sn02q',
           url: 'https://app.example/en/dho/alpha/quests/new?draft=42',
           viewer: { isAuthor: true },
           userText: {

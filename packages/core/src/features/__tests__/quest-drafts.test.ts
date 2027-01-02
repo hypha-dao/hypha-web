@@ -119,6 +119,7 @@ const storedPayload = {
 
 const record = {
   id: 42,
+  uid: 'quest_01h455vb4pex5vsknk084sn02q',
   name: 'Clean water',
   updatedAt: '2026-12-01T00:00:00.000Z',
   authorPersonId: 7,
@@ -136,6 +137,7 @@ beforeEach(() => {
   listDrafts.mockResolvedValue([
     {
       id: 42,
+      uid: 'quest_01h455vb4pex5vsknk084sn02q',
       name: 'Clean water',
       updatedAt: '2026-12-01T00:00:00.000Z',
       authorPersonId: 7,
@@ -211,6 +213,7 @@ describe('listQuestDrafts', () => {
         items: [
           {
             id: 42,
+            uid: 'quest_01h455vb4pex5vsknk084sn02q',
             spaceSlug: 'alpha',
             title: 'Clean water',
             authorName: 'Ada Lovelace',
@@ -242,6 +245,7 @@ describe('getQuestDraft', () => {
       ok: true,
       data: {
         id: 42,
+        uid: 'quest_01h455vb4pex5vsknk084sn02q',
         title: 'Clean water',
         board: 'general',
         lead: { handle: 'ana', name: 'Ana Wells' },
