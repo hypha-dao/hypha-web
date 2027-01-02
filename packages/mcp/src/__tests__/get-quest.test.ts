@@ -61,6 +61,7 @@ const update = (over: Record<string, unknown> = {}) => ({
 });
 
 const detail = (over: Record<string, unknown> = {}) => ({
+  uid: 'quest_01h455vb4pex5vsknk084sn02q',
   slug: 'garden',
   name: 'Build the garden',
   status: 'active',

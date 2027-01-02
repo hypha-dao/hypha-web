@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
+const NEW_UID = vi.hoisted(() => 'quest_new-uid-sentinel');
+vi.mock('../../quest-uid', () => ({ newQuestUid: () => NEW_UID }));
 vi.mock('../../../space/server/queries', () => ({
   findSpaceBySlug: vi.fn(async () => ({ id: 3, slug: 'sandbox' })),
 }));
@@ -240,6 +242,8 @@ describe('saveSpaceQuestDraft concurrency', () => {
         { db } as DbConfig,
       );
       expect(result.ok).toBe(true);
+      // The permanent id is written once, at creation.
+      expect(setPatch).not.toHaveProperty('uid');
       expect(setPatch?.updatedAt).toBeInstanceOf(Date);
       expect((setPatch?.updatedAt as Date).getTime()).toBe(
         currentAt.getTime() + 1,
@@ -247,5 +251,30 @@ describe('saveSpaceQuestDraft concurrency', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('saveSpaceQuestDraft permanent id (#3167)', () => {
+  it('gives a new draft an id and returns it', async () => {
+    let inserted: Record<string, unknown> | undefined;
+    const db = {
+      insert: () => ({
+        values: (values: Record<string, unknown>) => {
+          inserted = values;
+          return {
+            returning: async () => [{ id: 9, chatRoomId: null, ...values }],
+          };
+        },
+      }),
+      select: () => ({
+        from: () => ({ where: () => ({ limit: async () => [] }) }),
+      }),
+    };
+    const result = await saveSpaceQuestDraft(
+      { spaceSlug: 'sandbox', authorPersonId: 7, payload },
+      { db } as unknown as DbConfig,
+    );
+    expect(inserted?.uid).toBe(NEW_UID);
+    expect(result).toMatchObject({ ok: true, draft: { uid: NEW_UID } });
   });
 });

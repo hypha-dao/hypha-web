@@ -16,6 +16,7 @@ function quest(
 ): QuestRecord {
   return {
     id: 1,
+    uid: 'quest_01h455vb4pex5vsknk084sn02q',
     spaceId: 1,
     spaceSlug: 'sandbox',
     spaceTitle: 'Sandbox',

@@ -59,6 +59,7 @@ function row(input: {
 }) {
   return {
     id: input.id,
+    uid: `quest_${input.id}`,
     name: input.name,
     updatedAt: new Date('2026-12-12T08:00:00.000Z'),
     authorPersonId: input.authorPersonId,
@@ -188,6 +189,7 @@ describe('listSpaceQuestDrafts', () => {
       { db: listDb([ownDraft, unsharedDraft]) },
     );
     expect(drafts?.map((draft) => draft.id)).toEqual([4]);
+    expect(drafts?.map((draft) => draft.uid)).toEqual(['quest_4']);
     expect(drafts?.some((draft) => draft.id === HIDDEN_DRAFT_ID)).toBe(false);
   });
 
@@ -223,7 +225,11 @@ describe('getSpaceQuestDraft visibility', () => {
         { spaceSlug: 'sandbox', draftId: 5, viewerPersonId: VIEWER },
         { db: getDb(sharedDraft) },
       ),
-    ).resolves.toMatchObject({ id: 5, name: 'Shared draft' });
+    ).resolves.toMatchObject({
+      id: 5,
+      uid: 'quest_5',
+      name: 'Shared draft',
+    });
     await expect(
       getSpaceQuestDraft(
         {
