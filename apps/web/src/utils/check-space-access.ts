@@ -31,6 +31,13 @@ export type CheckSpaceAccessResult = {
 
 const VISIBILITY_CACHE_TTL_MS = 30_000;
 
+/**
+ * Most spaces remembered at once. Past it the entries that ran out are
+ * dropped, then the oldest: the cache cannot grow with the number of spaces
+ * a long-lived server has been asked about.
+ */
+export const VISIBILITY_CACHE_MAX_ENTRIES = 1_000;
+
 async function fetchSpaceVisibility(spaceIdBigInt: bigint) {
   return web3Client.readContract(
     getSpaceVisibility({ spaceId: spaceIdBigInt }),
@@ -41,8 +48,16 @@ type SpaceVisibility = Awaited<ReturnType<typeof fetchSpaceVisibility>>;
 
 const visibilityCache = new Map<
   string,
-  { expiresAt: number; visibility: SpaceVisibility }
+  {
+    expiresAt: number;
+    visibility: SpaceVisibility;
+    /** Order in which the read that produced this entry was started. */
+    readSeq: number;
+  }
 >();
+
+/** Counts chain reads as they start: a later number is a later read. */
+let visibilityReadSeq = 0;
 
 function spaceAccessLevel(visibility: SpaceVisibility): TransparencyLevel {
   return Number(
@@ -50,6 +65,51 @@ function spaceAccessLevel(visibility: SpaceVisibility): TransparencyLevel {
   ) as TransparencyLevel;
 }
 
+function rememberSpaceVisibility(
+  cacheKey: string,
+  visibility: SpaceVisibility,
+  now: number,
+  readSeq: number,
+) {
+  // Reads of one space can overlap and finish out of order. An answer from a
+  // read that started earlier must not replace one from a read that started
+  // later: it could put PUBLIC back over a space that is now restricted.
+  const existing = visibilityCache.get(cacheKey);
+  if (existing && existing.readSeq > readSeq) return;
+  // Re-inserted, so the map stays ordered from oldest to newest read.
+  visibilityCache.delete(cacheKey);
+  if (visibilityCache.size >= VISIBILITY_CACHE_MAX_ENTRIES) {
+    for (const [key, entry] of visibilityCache) {
+      if (entry.expiresAt <= now) visibilityCache.delete(key);
+    }
+  }
+  while (visibilityCache.size >= VISIBILITY_CACHE_MAX_ENTRIES) {
+    const oldest = visibilityCache.keys().next();
+    if (oldest.done) break;
+    visibilityCache.delete(oldest.value);
+  }
+  visibilityCache.set(cacheKey, {
+    expiresAt: now + VISIBILITY_CACHE_TTL_MS,
+    visibility,
+    readSeq,
+  });
+}
+
+/**
+ * The space's visibility as the chain reported it, at most
+ * `VISIBILITY_CACHE_TTL_MS` ago. Only this one read is remembered, under the
+ * space's own id, exactly as the chain returned it: a level is never derived,
+ * raised or shared between spaces, and nothing about a person (membership,
+ * delegation, identity) is ever cached. A space that is not PUBLIC goes
+ * through every check below on every request.
+ *
+ * A PUBLIC space is remembered too. Its visibility is the only chain read its
+ * requests make, so before this every request to a public space paid one
+ * uncached read on Base. The cost: a space changed from PUBLIC to restricted
+ * is still answered as PUBLIC by this server until its entry runs out, up to
+ * `VISIBILITY_CACHE_TTL_MS` after the change. A caller that must not see that
+ * window passes `freshVisibility`.
+ */
 async function readSpaceVisibility(
   spaceIdBigInt: bigint,
   fresh: boolean,
@@ -60,16 +120,19 @@ async function readSpaceVisibility(
     return cached.visibility;
   }
 
+  visibilityReadSeq += 1;
+  const readSeq = visibilityReadSeq;
   const visibility = await fetchSpaceVisibility(spaceIdBigInt);
-  // PUBLIC → restricted must re-read immediately; a cached PUBLIC row
-  // would keep granting hasAccess: true with no auth for the TTL.
-  if (spaceAccessLevel(visibility) !== TransparencyLevel.PUBLIC) {
-    visibilityCache.set(cacheKey, {
-      expiresAt: Date.now() + VISIBILITY_CACHE_TTL_MS,
-      visibility,
-    });
-  }
+  rememberSpaceVisibility(cacheKey, visibility, Date.now(), readSeq);
   return visibility;
+}
+
+export function resetSpaceVisibilityCacheForTests() {
+  visibilityCache.clear();
+}
+
+export function spaceVisibilityCacheSizeForTests(): number {
+  return visibilityCache.size;
 }
 
 /**

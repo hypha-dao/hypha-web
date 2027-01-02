@@ -75,14 +75,13 @@ const filterOptionsByQuery = (options: SelectorOption[], query: string) => {
 
 function useDepositEligibleSpaces() {
   const endpoint = '/api/v1/spaces?parentOnly=false';
-  const { jwt } = useJwt();
-
+  // Public list, the same for everyone: not keyed on the caller's token, or
+  // it is requested again when the token arrives. Same key as `useDbSpaces`.
   const { data, isLoading, error } = useSWR<Space[], Error>(
-    [endpoint, jwt],
+    [endpoint],
     ([url]) =>
       fetch(url, {
         headers: {
-          Authorization: `Bearer ${jwt}`,
           'Content-Type': 'application/json',
         },
       }).then(async (res) => {

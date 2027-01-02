@@ -1,6 +1,7 @@
 'use client';
 
 import { useJwt } from '@hypha-platform/core/client';
+import { useMatrixEngineDemanded } from '../providers/matrix-context';
 import React from 'react';
 import useSWR from 'swr';
 
@@ -62,11 +63,21 @@ async function requestMatrixToken(
 }
 
 export const useMatrixToken = () => {
-  const { jwt, isLoadingJwt } = useJwt();
+  const { jwt, isLoadingJwt, isPostLoginHold } = useJwt();
+
+  // Right after a sign-in the chat session (a sync of every room the member
+  // is in) waits a short, bounded moment, so it does not compete with the
+  // sign-in modal closing and the redirect. A screen that shows chat asks for
+  // it (`requestMatrixEngine`) and it starts at once. A restored session is
+  // never held. While held this reads as loading, like a token on its way.
+  const demanded = useMatrixEngineDemanded();
+  const held = Boolean(isPostLoginHold) && !demanded;
 
   const endpoint = isLoadingJwt ? null : '/api/matrix/token';
   const swrKey =
-    endpoint && jwt ? ([endpoint, jwt, 'getMatrixToken'] as const) : null;
+    endpoint && jwt && !held
+      ? ([endpoint, jwt, 'getMatrixToken'] as const)
+      : null;
 
   const {
     data: matrixToken,
@@ -101,7 +112,7 @@ export const useMatrixToken = () => {
       : `${tokenError}`;
 
   return {
-    isLoading: isLoading || isLoadingJwt,
+    isLoading: isLoading || isLoadingJwt || held,
     matrixToken,
     error,
     refreshMatrixToken,

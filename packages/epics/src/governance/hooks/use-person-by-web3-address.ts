@@ -2,7 +2,7 @@
 
 import React from 'react';
 import useSWR from 'swr';
-import { useJwt, Person, fetchJson } from '@hypha-platform/core/client';
+import { Person, fetchJson } from '@hypha-platform/core/client';
 
 type UsePersonByWeb3AddressReturn = {
   person?: Person | null;
@@ -12,24 +12,23 @@ type UsePersonByWeb3AddressReturn = {
 export const usePersonByWeb3Address = (
   address: `0x${string}`,
 ): UsePersonByWeb3AddressReturn => {
-  const { jwt } = useJwt();
-
   const endpoint = React.useMemo(
     () => `/api/v1/people/by-web3-address/${address}`,
     [address],
   );
 
-  // The endpoint is public, so we fetch regardless of auth state. This ensures
-  // person data (e.g. the delegated voting member) is shown even when the
-  // viewer is logged out. The JWT is forwarded only when it is available.
+  // The endpoint is public and does not read the caller's token, so we fetch
+  // regardless of auth state. This ensures person data (e.g. the delegated
+  // voting member) is shown even when the viewer is logged out. The key does
+  // not carry the token: with it every person on the page was requested once
+  // signed out and once more when the token arrived.
   const { data: person, isLoading } = useSWR(
-    address ? [endpoint, jwt] : null,
+    address ? [endpoint] : null,
     ([endpoint]) =>
       fetchJson<Person | null>(
         endpoint,
         {
           headers: {
-            ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
             'Content-Type': 'application/json',
           },
         },

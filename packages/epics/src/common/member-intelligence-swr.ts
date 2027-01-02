@@ -4,6 +4,7 @@ import useSWR, { type Middleware, type SWRConfiguration } from 'swr';
 import { useJwt } from '@hypha-platform/core/use-jwt';
 import type { MemberIntelligence } from '@hypha-platform/core/member-intelligence';
 
+import { usePostLoginWorkHeld } from './post-login-work';
 import {
   useEnergyGatedSWRKey,
   useEnergyOverviewIdleGate,
@@ -90,28 +91,42 @@ export async function fetchMemberIntelligence(
 type MemberIntelligenceSWRConfig =
   SWRConfiguration<MemberIntelligence | null> & {
     enabled?: boolean;
+    /**
+     * The person is waiting for this answer (the redirect after a sign-in is
+     * decided from it): do not defer it behind the profile. Off by default.
+     */
+    urgent?: boolean;
   };
 
 /**
  * Shared member-intelligence SWR. Same key as the spaces rail / directory so
  * SWR dedupes to one GET. Energy-gated until 7d settles.
+ *
+ * Right after a sign-in it waits for the profile to answer (a bounded wait,
+ * see `post-login-work.ts`) unless the caller is `urgent`. While it waits it
+ * reads as loading, like a request on its way.
  */
 export function useMemberIntelligence(
   extraKey?: string | number | null,
   config?: MemberIntelligenceSWRConfig,
 ) {
   const { jwt } = useJwt();
-  const { enabled = true, ...swrConfig } = config ?? {};
+  const { enabled = true, urgent = false, ...swrConfig } = config ?? {};
+  const held = usePostLoginWorkHeld() && !urgent;
   const key = useEnergyGatedSWRKey(
-    enabled && jwt
+    enabled && jwt && !held
       ? extraKey != null
         ? ([MEMBER_INTELLIGENCE_PATH, jwt, extraKey] as const)
         : ([MEMBER_INTELLIGENCE_PATH, jwt] as const)
       : null,
   );
-  return useSWR<MemberIntelligence | null>(
+  const response = useSWR<MemberIntelligence | null>(
     key,
     fetchMemberIntelligence,
     swrConfig,
   );
+  if (held && enabled && jwt) {
+    return { ...response, isLoading: true };
+  }
+  return response;
 }

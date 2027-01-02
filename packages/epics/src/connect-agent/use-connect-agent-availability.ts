@@ -3,6 +3,7 @@
 import useSWR from 'swr';
 import { useAuthentication } from '@hypha-platform/authentication';
 import { useJwt } from '@hypha-platform/core/use-jwt';
+import { usePostLoginWorkHeld } from '../common/post-login-work';
 
 /**
  * TEMPORARY pilot gate (#2717). Mirrors the answer of `GET /api/v1/people/me/connect-agent`: the
@@ -46,8 +47,12 @@ export function useConnectAgentAvailability(): ConnectAgentAvailability {
   const { jwt } = useJwt();
   // `useJwt` keeps the last token after sign-out, so the answer is tied to the signed-in person.
   const personId = isAuthenticated ? user?.id : undefined;
+  // Right after a sign-in this waits for the profile to answer (a bounded
+  // wait): the button it decides on is not what the person is waiting for.
+  // Until then the answer is "no", as it is while the request is on its way.
+  const held = usePostLoginWorkHeld();
   const { data } = useSWR<ConnectAgentAvailability>(
-    personId && jwt ? [ENDPOINT, personId] : null,
+    personId && jwt && !held ? [ENDPOINT, personId] : null,
     async ([endpoint]: [string, string]) => {
       try {
         const res = await fetch(endpoint, {

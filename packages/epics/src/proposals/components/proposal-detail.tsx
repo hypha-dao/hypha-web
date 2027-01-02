@@ -495,6 +495,13 @@ type ProposalDetailProps = ProposalHeadProps & {
   chatRoomResolved?: boolean;
   dbTokens?: DbToken[];
   authToken?: string | null;
+  /**
+   * True while the on-chain part of the proposal (tally, quorum, unity, end
+   * time) is still being read. Only the voting section shows its loading
+   * state for it: title, text, creator and media come from the document and
+   * are on screen already.
+   */
+  isVotingDataLoading?: boolean;
 
   onAccept?: () => Promise<void>;
   onReject?: () => Promise<void>;
@@ -543,6 +550,7 @@ export const ProposalDetail = ({
   chatRoomResolved,
   dbTokens,
   authToken,
+  isVotingDataLoading = false,
   onAccept,
   onReject,
   onCheckProposalExpiration,
@@ -1511,7 +1519,7 @@ export const ProposalDetail = ({
         onAccept={handleAccept}
         onReject={handleReject}
         isCheckingExpiration={isCheckingExpiration}
-        isLoading={isLoading || !spaceDetails}
+        isLoading={isLoading || isVotingDataLoading || !spaceDetails}
         isVoting={isVoting}
         documentSlug={documentSlug}
         isAuthenticated={isAuthenticated}

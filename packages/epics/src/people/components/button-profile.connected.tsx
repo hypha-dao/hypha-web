@@ -44,6 +44,10 @@ import {
 import { useRecentSpaceOwner } from '../../common/use-recent-space-owner';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import {
+  releasePostLoginWork,
+  resetPostLoginWork,
+} from '../../common/post-login-work';
+import {
   isMessagesNavHref,
   isSpacesNavHref,
   shouldShowMessagesNav,
@@ -120,11 +124,32 @@ export const ConnectedButtonProfile = ({
       ? baseRedirectPath
       : resolveAccountEntryPath({ lang: locale, hasProfile: true });
 
+  // Right after a sign-in the memberships list is requested with the profile
+  // only when the redirect below is decided from it: a sign-in from the nav
+  // button, with no space to return to and no space remembered. In every
+  // other case the redirect does not read it, and it waits for the profile
+  // to answer (`post-login-work.ts`) instead of competing with it while
+  // Privy's modal closes. The decision and where it lands are unchanged.
+  const [membershipsDecideRedirect, setMembershipsDecideRedirect] =
+    useState(false);
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setMembershipsDecideRedirect(false);
+      resetPostLoginWork();
+      return;
+    }
+    if (!(isLoggingIn || peekPendingLoginEntry())) return;
+    const hasSpaceReturn =
+      Boolean(peekAuthReturnPath()) || pathname.includes('/dho/');
+    if (!hasSpaceReturn && preferredSpaceSlug() == null) {
+      setMembershipsDecideRedirect(true);
+    }
+  }, [isAuthenticated, isLoggingIn, pathname]);
   const {
     data: membership,
     error: membershipError,
     isLoading: isMembershipLoading,
-  } = useMemberIntelligence();
+  } = useMemberIntelligence(undefined, { urgent: membershipsDecideRedirect });
   const membershipSlugs = useMemo(
     () =>
       (membership?.spaces ?? [])
@@ -160,6 +185,8 @@ export const ConnectedButtonProfile = ({
     if (!user) {
       return;
     }
+    // The profile has answered: what waited for it after a sign-in may start.
+    releasePostLoginWork();
     if (person === null) {
       if (hadPersonRef.current) {
         return;
@@ -203,6 +230,8 @@ export const ConnectedButtonProfile = ({
           );
         } else {
           if (!membershipsReady) {
+            // The redirect waits for the memberships: ask for them now.
+            setMembershipsDecideRedirect(true);
             return;
           }
           const nextPath = keepSpaceInviteSearch(

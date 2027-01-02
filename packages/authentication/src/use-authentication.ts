@@ -18,6 +18,7 @@ import {
 } from './sign-out-state';
 import { AnonymousAuthContext, useAnonymousAuthentication } from './anonymous';
 import { useKnownSignedOut } from './signed-out-hint';
+import { useLoginSettling, usePostLoginHold } from './login-settle';
 
 const noToken = async (): Promise<string | null> => null;
 
@@ -43,6 +44,8 @@ function usePrivyAuthentication() {
   const { setActiveWallet } = useSetActiveWallet();
   const [isLoggingIn, setLoggingIn] = React.useState(false);
   const isLoggingOut = useIsSigningOut();
+  const isLoginSettling = useLoginSettling();
+  const isPostLoginHold = usePostLoginHold();
   const previousPrivyUserIdRef = React.useRef<string | undefined>(undefined);
 
   const smartWallet = React.useMemo(() => {
@@ -168,6 +171,18 @@ function usePrivyAuthentication() {
     getAccessToken,
     exportWallet: handleExportWallet,
     isModalOpen,
+    /**
+     * True while a sign-in made in Privy's modal waits for that modal to
+     * close. Signed-in work (the token and everything keyed on it) starts
+     * once this is false. See `LoginSettleProvider`.
+     */
+    isLoginSettling,
+    /**
+     * True while a sign-in is finishing and for a short moment after its
+     * modal closed. Background work (chat engine, loading other screens
+     * ahead) waits for it. False for a restored session.
+     */
+    isPostLoginHold,
   };
 }
 

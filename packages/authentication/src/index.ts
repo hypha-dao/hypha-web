@@ -4,6 +4,7 @@ export * from './pending-login-entry';
 export * from './resolve-post-auth-redirect-path';
 export * from './shared/types';
 export * from './provider';
+export * from './login-settle';
 export * from './use-authentication';
 export * from './sign-out-state';
 export * from './use-access-token-ready';

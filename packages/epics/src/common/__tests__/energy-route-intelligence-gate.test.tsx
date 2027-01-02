@@ -218,6 +218,10 @@ const TEST_AND_DOCS_ALLOWLIST = [
   'packages/epics/src/common/__tests__/use-after-idle.test.tsx',
   'packages/epics/src/common/__tests__/member-intelligence-swr.test.ts',
   'packages/epics/src/common/__tests__/network-quick-create-cancel.test.tsx',
+  // The hold after a sign-in, with `fetch` stubbed.
+  'packages/epics/src/common/__tests__/post-login-work.test.tsx',
+  // The redirect after a sign-in mocks the hook; it does not fetch intelligence.
+  'packages/epics/src/people/components/__tests__/post-login-redirect.test.tsx',
   // Phone layout lock mocks the hook; it does not fetch intelligence.
   'packages/epics/src/common/__tests__/phone-layout-lock.test.tsx',
   'packages/epics/src/common/__tests__/ai-panel-header-next-image.test.ts',

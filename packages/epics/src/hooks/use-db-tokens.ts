@@ -41,10 +41,16 @@ type UseDbTokensReturn = {
 
 type UseDbTokensProps = {
   search?: string;
+  /**
+   * False: no request, and an empty list, until the screen needs the tokens.
+   * The list is every token on the platform. On by default.
+   */
+  enabled?: boolean;
 };
 
 export const useDbTokens = ({
   search,
+  enabled = true,
 }: UseDbTokensProps = {}): UseDbTokensReturn => {
   const endpoint = React.useMemo(() => {
     const base = '/api/v1/tokens';
@@ -55,7 +61,7 @@ export const useDbTokens = ({
     data: tokens,
     isLoading,
     mutate,
-  } = useSWR([endpoint], ([endpoint]) =>
+  } = useSWR(enabled ? [endpoint] : null, ([endpoint]) =>
     fetch(endpoint).then((res) => {
       if (!res.ok) {
         throw new Error('Failed to fetch tokens');

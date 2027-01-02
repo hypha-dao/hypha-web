@@ -9,6 +9,7 @@ import {
   type SpaceContextSectionKey,
   type SpaceContextSectionRecord,
 } from '@hypha-platform/core/client';
+import { requestMatrixEngine } from '@hypha-platform/core/matrix-context';
 import type { Locale } from '@hypha-platform/i18n';
 import { Button, SidebarContent, SidebarHeader } from '@hypha-platform/ui';
 import { cn } from '@hypha-platform/ui-utils';
@@ -193,6 +194,13 @@ function SpaceContextSectionBody({
   const tCoherence = useTranslations('CoherenceTab');
   const { getAccessToken } = useAuthentication();
   const { isMatrixAvailable } = useMatrix();
+  // The discussion is on screen for this member: the chat session must not
+  // wait out the short hold that follows a sign-in. Asked here, not in the
+  // thread, which only mounts once chat is available.
+  const wantsDiscussion = showDiscussion && Boolean(canMutateProp);
+  useEffect(() => {
+    if (wantsDiscussion) requestMatrixEngine();
+  }, [wantsDiscussion]);
   const { detail, isLoading, error, refresh } = useSpaceContextSection(
     spaceSlug,
     sectionKey,
