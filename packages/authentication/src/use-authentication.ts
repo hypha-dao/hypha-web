@@ -17,6 +17,9 @@ import {
   useIsSigningOut,
 } from './sign-out-state';
 import { AnonymousAuthContext, useAnonymousAuthentication } from './anonymous';
+import { useKnownSignedOut } from './signed-out-hint';
+
+const noToken = async (): Promise<string | null> => null;
 
 function usePrivyAuthentication() {
   const {
@@ -25,10 +28,15 @@ function usePrivyAuthentication() {
     ready,
     login: privyLogin,
     logout: privyLogout,
-    getAccessToken,
+    getAccessToken: privyGetAccessToken,
     exportWallet,
     isModalOpen,
   } = usePrivy();
+  // A visitor with no session anywhere is signed out: say so without waiting
+  // for Privy to load and answer the same. Only used until Privy is ready.
+  const signedOutBeforeReady = useKnownSignedOut() && !ready;
+  const getAccessToken = signedOutBeforeReady ? noToken : privyGetAccessToken;
+  const loginWhenReadyRef = React.useRef(false);
 
   const { wallets } = useWallets();
   const router = useRouter();
@@ -73,8 +81,20 @@ function usePrivyAuthentication() {
   }, [authenticated, ready]);
 
   const openLoginModal = React.useCallback((): void => {
+    if (signedOutBeforeReady) {
+      // The sign-in control is already live, but Privy is still loading.
+      // Open its modal as soon as it can.
+      loginWhenReadyRef.current = true;
+      return;
+    }
     privyLogin();
-  }, [privyLogin]);
+  }, [privyLogin, signedOutBeforeReady]);
+
+  React.useEffect(() => {
+    if (!ready || !loginWhenReadyRef.current) return;
+    loginWhenReadyRef.current = false;
+    if (!authenticated) privyLogin();
+  }, [authenticated, privyLogin, ready]);
 
   const login = React.useCallback(async (): Promise<void> => {
     if (typeof window !== 'undefined') {
@@ -132,7 +152,7 @@ function usePrivyAuthentication() {
     /** A visitor can sign in here (always true under the Privy provider). */
     canLogin: true,
     isAuthenticated: authenticated,
-    isLoading: !ready,
+    isLoading: !ready && !signedOutBeforeReady,
     isEmbeddedWallet,
     user,
     login,

@@ -8,10 +8,12 @@ import {
   type ComponentType,
 } from 'react';
 
+import { usePathname } from 'next/navigation';
+
 import {
+  bootCoversScreen,
   getBootVersion,
   holdBoot,
-  isBootDismissed,
   isBootMarked,
   markBootReady,
   releaseBoot,
@@ -21,15 +23,21 @@ import {
 /**
  * True until the opening splash has finished its exit. Nested skeletons must
  * stay blank while this is true so the splash is the only loader.
+ *
+ * False from the first render on a visit that opened on a server-painted
+ * screen (`bootLeavesOnServerPaint`): the splash leaves with the HTML there,
+ * so the skeletons are the loader. The server and the browser's first render
+ * agree because both answer from the address of the document.
  */
 export function useBootCovering(): boolean {
+  const pathname = usePathname();
   const version = useSyncExternalStore(
     subscribeBootReady,
     getBootVersion,
     () => 0,
   );
   void version;
-  return !isBootDismissed();
+  return bootCoversScreen(pathname);
 }
 
 /**

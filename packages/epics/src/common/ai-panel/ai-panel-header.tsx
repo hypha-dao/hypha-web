@@ -92,7 +92,11 @@ export function AiPanelHeader({
     error: allSpacesError,
     isLoading: isAllSpacesLoading,
   } = useSWR<Space[]>(
-    '/api/v1/spaces?parentOnly=false',
+    // Every space on the platform (several hundred KB), used to list the
+    // spaces of the signed-in member. A visitor has none and cannot open the
+    // menu, so the list is not loaded for them: the title falls back to
+    // `activeSpaces` as it already did while this request was in flight.
+    person?.address ? '/api/v1/spaces?parentOnly=false' : null,
     async (url: string) => {
       const response = await fetch(url, {
         headers: { Accept: 'application/json' },

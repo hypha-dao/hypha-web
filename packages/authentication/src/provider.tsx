@@ -6,6 +6,7 @@ import { SmartWalletsProvider } from '@privy-io/react-auth/smart-wallets';
 import React from 'react';
 import { base } from '@wagmi/core/chains';
 import { EvmProvider } from '@hypha-platform/evm';
+import { NoSessionCookieContext } from './signed-out-hint';
 
 export type PrivyAuthProviderConfig = {
   appId: string;
@@ -20,21 +21,31 @@ export type PrivyAuthProviderConfig = {
 type AuthProviderProps = {
   children: React.ReactNode;
   config: PrivyAuthProviderConfig;
+  /**
+   * The server found no `privy-` cookie on this request. Together with an
+   * empty browser store it means the visitor is signed out, known before
+   * Privy has loaded (`useKnownSignedOut`). Leave unset when the server did
+   * not look: the tree then waits for Privy as before.
+   */
+  noSessionCookie?: boolean;
 };
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({
   children,
+  noSessionCookie = false,
   ...providerProps
 }) => {
   return (
-    <PrivyProvider
-      config={{ defaultChain: base }}
-      appId={providerProps.config.appId}
-      clientId={providerProps.config.clientId}
-    >
-      <SmartWalletsProvider>
-        <EvmProvider>{children}</EvmProvider>
-      </SmartWalletsProvider>
-    </PrivyProvider>
+    <NoSessionCookieContext.Provider value={noSessionCookie}>
+      <PrivyProvider
+        config={{ defaultChain: base }}
+        appId={providerProps.config.appId}
+        clientId={providerProps.config.clientId}
+      >
+        <SmartWalletsProvider>
+          <EvmProvider>{children}</EvmProvider>
+        </SmartWalletsProvider>
+      </PrivyProvider>
+    </NoSessionCookieContext.Provider>
   );
 };

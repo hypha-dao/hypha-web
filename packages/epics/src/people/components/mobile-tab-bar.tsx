@@ -41,7 +41,7 @@ import { getDhoSpaceSlugFromPathname } from '../../common/get-dho-space-slug-fro
 import { useAppLayoutMode } from '../../common/use-app-layout-mode';
 import {
   toScreenLinkPrefetch,
-  useEnergyOverviewIdleGate,
+  useScreenPrefetchGate,
 } from '../../common/use-after-idle';
 import {
   buildSpaceSectionNavItems,
@@ -62,11 +62,20 @@ import {
 } from './messages-section-nav';
 import { useMemberIntelligence } from '../../common/member-intelligence-swr';
 import { useSpaceEnergy } from '../../treasury/hooks/use-space-energy';
-import { useMessagesScreenCount } from './my-connections';
 import {
   shouldShowMessagesNav,
   shouldShowSpacesScreen,
 } from './app-nav-visibility';
+
+// The unread count reads the Matrix session through the Messages screen's own
+// module. Imported here it made that whole screen, and the chat SDK with it,
+// part of the first scripts of every page. Loaded after the bar instead, the
+// way the profile button already does it.
+const MessagesCountBridge = dynamic(
+  () =>
+    import('./messages-count-bridge').then((mod) => mod.MessagesCountBridge),
+  { ssr: false },
+);
 
 const NetworkQuickCreate = dynamic(
   () =>
@@ -120,7 +129,7 @@ export function MobileTabBar({
   const tSelectNavigation = useTranslations('SelectNavigationAction');
   const tSpaces = useTranslations('Spaces');
   const pathname = usePathname() ?? '';
-  const prefetchNav = useEnergyOverviewIdleGate();
+  const prefetchNav = useScreenPrefetchGate();
   const params = useParams<{ lang?: string }>();
   const lang = (typeof params.lang === 'string' ? params.lang : 'en') as Locale;
   const { person } = useMe();
@@ -138,7 +147,7 @@ export function MobileTabBar({
   const { resolvedTheme, setTheme } = useTheme();
   const [createOpen, setCreateOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const unreadCount = useMessagesScreenCount();
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     setMounted(true);
@@ -401,6 +410,7 @@ export function MobileTabBar({
 
   return createPortal(
     <>
+      <MessagesCountBridge onCount={setUnreadCount} />
       <div
         className={cn(
           'fixed inset-x-0 z-[35] flex flex-col border-t border-border bg-page-background transition-transform duration-300 ease-out xl:hidden',

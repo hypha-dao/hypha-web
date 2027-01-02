@@ -8,3 +8,4 @@ export * from './use-authentication';
 export * from './sign-out-state';
 export * from './use-access-token-ready';
 export * from './anonymous';
+export * from './signed-out-hint';

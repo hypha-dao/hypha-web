@@ -8,6 +8,9 @@ import {
 // file that reaches that part loads every browser module in it with the page.
 import { ApplyAppLayoutFromQuery } from '@hypha-platform/epics/apply-app-layout-from-query';
 
+import { getSpaceShell } from '@web/lib/space-shell';
+
+import { TabLoadingSkeleton } from '../_components/tab-loading-skeleton';
 import { SpaceOpsHome } from './_components/space-ops-home';
 
 type PageProps = {
@@ -26,6 +29,12 @@ export default async function OrganisationPage(props: PageProps) {
   const searchParams = await props.searchParams;
 
   const { id } = params;
+  // The layout has read this row in the same request. With the on-chain id
+  // known here, the access read starts with the first render in the browser
+  // instead of after a second request for the space.
+  const shell = await getSpaceShell(id);
+  const web3SpaceId =
+    typeof shell?.web3SpaceId === 'number' ? shell.web3SpaceId : undefined;
 
   return (
     <>
@@ -44,7 +53,14 @@ export default async function OrganisationPage(props: PageProps) {
           />
         </div>
       ) : null}
-      <SpaceTabAccessWrapper spaceSlug={id} holdWhilePending>
+      <SpaceTabAccessWrapper
+        spaceId={web3SpaceId}
+        spaceSlug={id}
+        holdWhilePending
+        pendingFallback={
+          <TabLoadingSkeleton layout="overview" showTitle={false} />
+        }
+      >
         <SpaceOpsHome spaceSlug={id} />
       </SpaceTabAccessWrapper>
     </>

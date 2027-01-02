@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { Logo, MenuTop } from '@hypha-platform/ui';
 import { getDhoSpaceSlugFromPathname } from '@hypha-platform/epics/space-slug-from-path';
 import { getRootSpace } from '@hypha-platform/epics/get-root-space';
+import { useScreenPrefetchAllowed } from '@hypha-platform/epics/screen-prefetch';
 import { isSafeImageUrl } from '@hypha-platform/epics/safe-image-url';
 import { toNextImageOptimizerSrc } from '@hypha-platform/epics/optimize-remote-image';
 import { AiPanelTrigger } from '@hypha-platform/epics/panel-layout';
@@ -138,10 +139,14 @@ export function ConnectedMenuTop({
     rootSpace?.slug != null
       ? `/${lang}/dho/${rootSpace.slug}/agreements/space-configuration`
       : logoHref;
+  // The settings screen behind the logo: loaded ahead only once the first
+  // screen is done, and not on a slow connection.
+  const prefetchAllowed = useScreenPrefetchAllowed();
   useEffect(() => {
+    if (!prefetchAllowed) return;
     if (!rootSpaceHref || rootSpaceHref === '#') return;
     router.prefetch(rootSpaceHref);
-  }, [rootSpaceHref, router]);
+  }, [prefetchAllowed, rootSpaceHref, router]);
   const rootPrimaryLogo = rootSpace?.logoUrl?.trim() || '';
   const rootLogoLight = rootSpace?.ecosystemLogoUrlLight?.trim() || '';
   const rootLogoDark = rootSpace?.ecosystemLogoUrlDark?.trim() || '';
@@ -226,7 +231,7 @@ export function ConnectedMenuTop({
       rootHasCustomLogo && rootLogoUrl ? (
         <Link
           href={rootSpaceHref ?? '#'}
-          prefetch={true}
+          prefetch={prefetchAllowed}
           className="group relative hidden h-[36px] max-w-[min(10.5rem,36vw)] items-center justify-start overflow-hidden rounded-chrome px-0.5 transition-colors hover:bg-muted/40 sm:max-w-[12rem] xl:inline-flex"
           aria-label={logoA11yLabel}
           title={logoA11yLabel}
@@ -242,7 +247,7 @@ export function ConnectedMenuTop({
       ) : (
         <Link
           href={rootSpaceHref ?? '#'}
-          prefetch={true}
+          prefetch={prefetchAllowed}
           className="group relative hidden h-[36px] max-w-[min(11rem,40vw)] items-center justify-center overflow-hidden rounded-chrome border border-border/70 bg-background px-2.5 text-sm font-semibold text-muted-foreground transition-[background-color,border-color,color] duration-200 hover:border-border hover:bg-muted/40 hover:text-foreground sm:max-w-[13.5rem] sm:px-3.5 xl:inline-flex"
           aria-label={logoA11yLabel}
           title={logoA11yLabel}
