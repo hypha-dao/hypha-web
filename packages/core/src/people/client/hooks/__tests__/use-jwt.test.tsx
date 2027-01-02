@@ -14,6 +14,7 @@ const TOKEN = { [A]: 'token-of-a', [B]: 'token-of-b' } as Record<
 const auth = vi.hoisted(() => ({
   userId: null as string | null,
   isLoading: false,
+  isLoginSettling: undefined as boolean | undefined,
   getAccessToken: (): Promise<string | null> => Promise.resolve(null),
 }));
 
@@ -23,6 +24,7 @@ vi.mock('@hypha-platform/authentication', () => ({
     user: auth.userId ? { id: auth.userId } : null,
     isAuthenticated: Boolean(auth.userId),
     isLoading: auth.isLoading,
+    isLoginSettling: auth.isLoginSettling,
   }),
 }));
 
@@ -72,6 +74,7 @@ describe('useJwt', () => {
   beforeEach(() => {
     auth.userId = A;
     auth.isLoading = false;
+    auth.isLoginSettling = undefined;
     auth.getAccessToken = sessionToken;
   });
   afterEach(() => {
@@ -198,6 +201,36 @@ describe('useJwt', () => {
     rerender();
     expect(result.current.jwt).toBeUndefined();
     expect(result.current.isLoadingJwt).toBe(false);
+  });
+
+  it('waits for the sign-in modal to close before it asks for the token', async () => {
+    const asked = vi.fn(sessionToken);
+    auth.getAccessToken = asked;
+    auth.isLoginSettling = true;
+    const { result, rerender } = mount();
+
+    // Still loading for callers, and nothing was requested.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.jwt).toBeUndefined();
+    expect(result.current.isLoadingJwt).toBe(true);
+    expect(asked).not.toHaveBeenCalled();
+
+    auth.isLoginSettling = false;
+    rerender();
+    await waitFor(() => expect(result.current.jwt).toBe(TOKEN[A]));
+    expect(result.current.isLoadingJwt).toBe(false);
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the token at once when no sign-in is settling', async () => {
+    // `isLoginSettling` absent: a session restored on page load.
+    const asked = vi.fn(sessionToken);
+    auth.getAccessToken = asked;
+    const { result } = mount();
+    await waitFor(() => expect(result.current.jwt).toBe(TOKEN[A]));
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 
   it('gives an account its own token again when it signs back in', async () => {

@@ -4,9 +4,10 @@ import {
   ProposalDetail,
   ProposalOverlayShell,
   resolveInviteLeadImage,
-  useSpaceDocumentsWithStatuses,
+  useSpaceDocumentsRefresh,
   PROPOSAL_DOCUMENTS_DEFAULT_ORDER,
   useDbTokens,
+  proposalNeedsDbTokens,
 } from '@hypha-platform/epics';
 import { useParams } from 'next/navigation';
 import { useMembers } from '@web/hooks/use-members';
@@ -64,11 +65,13 @@ export function ProposalPage() {
     proposalId: document?.web3ProposalId as number,
   });
   // While the document says this is a proposal (has a web3ProposalId) but the
-  // on-chain details haven't arrived yet, keep the detail view in its loading
-  // state. Otherwise quorum/unity/vote bars briefly render as 0 and then jump
-  // to their real values - the visible "flicker" when opening the modal. Stop
-  // waiting once the RPC read errors, otherwise the skeleton would be stuck
-  // forever (proposalDetails never arrives) instead of surfacing the failure.
+  // on-chain details haven't arrived yet, keep the voting section in its
+  // loading state. Otherwise quorum/unity/vote bars briefly render as 0 and
+  // then jump to their real values - the visible "flicker" when opening the
+  // modal. Only that section waits: the title, text, creator and media come
+  // from the document and show as soon as it is there. Stop waiting once the
+  // RPC read errors, otherwise the skeleton would be stuck forever
+  // (proposalDetails never arrives) instead of surfacing the failure.
   const isProposalDataPending =
     document?.web3ProposalId != null && !proposalDetails && !proposalError;
   const { mutate: votersMutate, myVote } = useMyVote(documentSlug);
@@ -84,16 +87,27 @@ export function ProposalPage() {
     tokenSymbol: proposalDetails?.tokens[0]?.symbol,
   });
   const { space } = useSpaceBySlug(id as string);
+  // The whole roster is read for one thing: mapping whitelist addresses to
+  // members and spaces when an Update Token proposal is resubmitted. No other
+  // proposal asks for it.
+  const needsResubmitRoster = document?.label === 'Update Token';
   const { persons: resubmitPersons, spaces: resubmitSpaces } = useMembers({
-    spaceSlug: space?.slug as string,
+    spaceSlug: needsResubmitRoster ? (space?.slug as string) : undefined,
     paginationDisabled: true,
   });
-  const { update } = useSpaceDocumentsWithStatuses({
-    spaceSlug: space?.slug as string,
-    spaceId: space?.web3SpaceId as number,
+  // Tells the readers of the space's documents list that it changed (after a
+  // vote, a withdrawal, an expiry check), without this page reading the list.
+  const { update } = useSpaceDocumentsRefresh({
+    spaceSlug: space?.slug,
     order: PROPOSAL_DOCUMENTS_DEFAULT_ORDER,
   });
-  const { tokens } = useDbTokens();
+  // Every token on the platform: read only by a proposal that shows a token.
+  const { tokens } = useDbTokens({
+    enabled: proposalNeedsDbTokens({
+      label: document?.label,
+      proposalDetails,
+    }),
+  });
   const proposalLeadImage = useMemo(
     () =>
       resolveInviteLeadImage({
@@ -231,7 +245,8 @@ export function ProposalPage() {
           }}
           title={document?.title}
           status={document?.state}
-          isLoading={isLoading || isProposalDataPending}
+          isLoading={isLoading}
+          isVotingDataLoading={isProposalDataPending}
           leadImage={proposalLeadImage}
           videoUrl={document?.videoUrl}
           attachments={document?.attachments}

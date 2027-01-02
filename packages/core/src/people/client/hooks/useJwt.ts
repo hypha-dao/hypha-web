@@ -10,10 +10,24 @@ import useSWR from 'swr';
  * has been fetched, and after a sign-out there is none.
  */
 export const useJwt = () => {
-  const { getAccessToken, user, isAuthenticated, isLoading } =
-    useAuthentication();
+  const {
+    getAccessToken,
+    user,
+    isAuthenticated,
+    isLoading,
+    isLoginSettling,
+    isPostLoginHold,
+  } = useAuthentication();
   const userId = user?.id ?? null;
-  const signedInAs = !isLoading && isAuthenticated ? userId : null;
+  // A sign-in made in Privy's modal: wait until that modal has closed (a
+  // bounded wait, see `LoginSettleProvider`). Every signed-in fetch is keyed
+  // on this token (profile, memberships, Matrix, notifications, the redirect
+  // after login). Started while the modal was still closing, that work
+  // competed with it for the main thread and kept its "Successfully
+  // connected" screen up. `isLoadingJwt` stays true meanwhile, the same state
+  // callers already see while the token is fetched.
+  const signedInAs =
+    !isLoading && isAuthenticated && !isLoginSettling ? userId : null;
   // No `keepPreviousData`: it hands the token of the key before to the next
   // key, and the key before can be another account.
   const { data, isLoading: isLoadingJwt } = useSWR(
@@ -53,6 +67,13 @@ export const useJwt = () => {
 
   return {
     jwt,
+    /**
+     * True while a sign-in is finishing and for a short moment after (see
+     * `LoginSettleProvider`). The token is there by then; requests that are
+     * background work wait for this to turn false. False for a restored
+     * session.
+     */
+    isPostLoginHold: Boolean(isPostLoginHold),
     isLoadingJwt:
       isLoading || isLoadingJwt || Boolean(isAuthenticated && user?.id && !jwt),
   };

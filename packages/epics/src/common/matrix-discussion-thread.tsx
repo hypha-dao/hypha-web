@@ -26,6 +26,7 @@ import {
   type HyphaRoomType,
   type Person,
 } from '@hypha-platform/core/client';
+import { requestMatrixEngine } from '@hypha-platform/core/matrix-context';
 import { matrixMemberAvatarSquare } from './human-chat-panel/matrix-member-avatar';
 
 import {
@@ -305,6 +306,12 @@ export function MatrixDiscussionThread({
     null,
   );
   const [editDraft, setEditDraft] = React.useState<EditDraft | null>(null);
+
+  // A discussion is on screen: the chat session must not wait out the short
+  // hold that follows a sign-in.
+  React.useEffect(() => {
+    requestMatrixEngine();
+  }, []);
 
   React.useEffect(() => {
     return () => {
