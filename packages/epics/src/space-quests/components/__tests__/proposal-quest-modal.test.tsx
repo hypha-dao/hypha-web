@@ -153,7 +153,7 @@ describe('quest proposal modal body', () => {
     const mainOverlay = readFileSync(
       join(
         testsDir,
-        '../../../../../../apps/web/src/app/(main)/[lang]/dho/[id]/@aside/agreements/proposal/[documentSlug]/page.tsx',
+        '../../../../../../apps/web/src/app/(main)/[lang]/dho/[id]/@aside/agreements/proposal/[documentSlug]/proposal-page.tsx',
       ),
       'utf8',
     );

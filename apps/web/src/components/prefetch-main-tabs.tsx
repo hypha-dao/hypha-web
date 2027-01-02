@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { mutate } from 'swr';
-import { useAuthentication } from '@hypha-platform/authentication';
+import {
+  oauthReturnHoldMs,
+  useAuthentication,
+} from '@hypha-platform/authentication';
 import { lastVisitedSpaceSlug } from '@hypha-platform/epics/app-nav';
 import { useScreenPrefetchAllowed } from '@hypha-platform/epics/screen-prefetch';
 
@@ -29,10 +32,26 @@ const MAIN_TABS = [
  *
  * Eight whole screens: they wait for the document to load and go idle, and
  * are skipped on a slow or data-saving connection (`screen-prefetch.ts`).
+ * On a sign-in coming back from a provider they wait for the sign-in.
  */
 export function PrefetchMainTabs({ locale }: { locale: string }) {
   const router = useRouter();
-  const { isLoading: authLoading, getAccessToken } = useAuthentication();
+  const {
+    isLoading: authLoading,
+    isAuthenticated,
+    getAccessToken,
+  } = useAuthentication();
+  // A sign-in coming back from a provider is completed first.
+  const [signInHeld, setSignInHeld] = useState(true);
+  useEffect(() => {
+    const holdMs = isAuthenticated ? 0 : oauthReturnHoldMs();
+    if (holdMs <= 0) {
+      setSignInHeld(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSignInHeld(false), holdMs);
+    return () => window.clearTimeout(timer);
+  }, [isAuthenticated]);
   const getAccessTokenRef = useRef(getAccessToken);
   getAccessTokenRef.current = getAccessToken;
   const [start, setStart] = useState(false);
@@ -52,7 +71,7 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
     start && typeof window !== 'undefined' ? lastVisitedSpaceSlug() : null;
 
   useEffect(() => {
-    if (!start || !prefetchAllowed) return;
+    if (!start || !prefetchAllowed || signInHeld) return;
     const hrefs = [
       ...MAIN_TABS.map((tab) => `/${locale}/${tab}`),
       ...(spaceSlug
@@ -66,7 +85,7 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
     for (const href of hrefs) {
       router.prefetch(href);
     }
-  }, [start, prefetchAllowed, locale, spaceSlug, router]);
+  }, [start, prefetchAllowed, signInHeld, locale, spaceSlug, router]);
 
   useEffect(() => {
     if (!start || authLoading || !spaceSlug) return;

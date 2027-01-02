@@ -1,5 +1,6 @@
 'use client';
 
+import type { SpaceScreenLayoutInput } from '@hypha-platform/core/space/screen-layout';
 import { useRef } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -91,12 +92,15 @@ export function SpaceOverviewLead({
    * `strip` — main column: peek-ahead carousel (unchanged).
    */
   variant = 'strip',
+  initialScreenLayout,
 }: {
   spaceSlug: string;
   part: 'around' | 'ask';
   /** A space-chosen title. Missing keeps the default heading. */
   title?: string;
   variant?: 'strip' | 'rail';
+  /** The saved layout from the page's server render, until the space request answers. */
+  initialScreenLayout?: SpaceScreenLayoutInput | null;
 }) {
   const locale = useLocale();
   const t = useTranslations('OverviewOps');
@@ -120,7 +124,11 @@ export function SpaceOverviewLead({
   } = useSignalVotingMode(signalVotingSpaceId(space));
   const { isNonMember, isMembershipPending } = useSignalSpaceMembership(space);
 
-  const noun = useSpaceNoun(space);
+  const noun = useSpaceNoun(
+    space?.screenLayout !== undefined
+      ? space
+      : { screenLayout: initialScreenLayout },
+  );
   const yourSpace = noun.kind === 'space' ? t('yourSpace') : noun.yourSpace;
   const spaceTitle = space?.title?.trim() || yourSpace;
   const askName = spaceAskShortName(spaceTitle) || yourSpace;

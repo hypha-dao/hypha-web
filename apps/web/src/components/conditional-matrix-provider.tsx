@@ -6,6 +6,7 @@ import { useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   NoSessionCookieContext,
   browserHasNoSessionTrace,
+  oauthReturnHoldMs,
   useAuthentication,
 } from '@hypha-platform/authentication';
 import { useDocumentSettled } from '@hypha-platform/epics/screen-prefetch';
@@ -25,6 +26,10 @@ const MatrixEngine = dynamic(
  * Until it has loaded, `useMatrix` answers with its idle value, as it always
  * did while this chunk was on its way.
  *
+ * A sign-in coming back from a provider has no session yet either, and Privy
+ * needs the processor to complete it: the engine starts the moment the person
+ * is signed in (or the wait runs out), not before.
+ *
  * Decided in an effect, with the browser read directly: the hook's answer
  * ("known signed out") is not there yet in the first render.
  */
@@ -39,8 +44,17 @@ function useLoadEngine(enabled: boolean): boolean {
   const [started, setStarted] = useState(enabled && !noSessionCookie);
   useEffect(() => {
     if (!enabled || started) return;
+    if (isAuthenticated) {
+      setStarted(true);
+      return;
+    }
+    const holdMs = noSessionCookie ? oauthReturnHoldMs() : 0;
+    if (holdMs > 0) {
+      const timer = window.setTimeout(() => setStarted(true), holdMs);
+      return () => window.clearTimeout(timer);
+    }
     const knownSignedOut = noSessionCookie && browserHasNoSessionTrace();
-    if (settled || isAuthenticated || !knownSignedOut) setStarted(true);
+    if (settled || !knownSignedOut) setStarted(true);
   }, [enabled, isAuthenticated, noSessionCookie, settled, started]);
   return enabled && started;
 }

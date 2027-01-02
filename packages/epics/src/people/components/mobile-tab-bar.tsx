@@ -143,7 +143,12 @@ export function MobileTabBar({
   const { data: membership } = useMemberIntelligence();
   const memberSpaces = membership?.spaces ?? [];
   const singleSpace = memberSpaces.length === 1 ? memberSpaces[0] : null;
-  const { isAuthenticated, isLoggingOut, logout } = useAuthentication();
+  const {
+    isAuthenticated,
+    isLoading: isAuthLoading,
+    isLoggingOut,
+    logout,
+  } = useAuthentication();
   const { resolvedTheme, setTheme } = useTheme();
   const [createOpen, setCreateOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -410,7 +415,11 @@ export function MobileTabBar({
 
   return createPortal(
     <>
-      <MessagesCountBridge onCount={setUnreadCount} />
+      {/* A visitor who is signed out has no unread count: the reader, and the
+          Messages module it loads, stay off the page. */}
+      {isAuthenticated || isAuthLoading ? (
+        <MessagesCountBridge onCount={setUnreadCount} />
+      ) : null}
       <div
         className={cn(
           'fixed inset-x-0 z-[35] flex flex-col border-t border-border bg-page-background transition-transform duration-300 ease-out xl:hidden',

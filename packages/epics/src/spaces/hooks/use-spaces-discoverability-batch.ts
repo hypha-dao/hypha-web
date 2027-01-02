@@ -32,38 +32,90 @@ function discoverabilityFromResult(
   return Number.isFinite(parsed) ? (parsed as TransparencyLevel) : undefined;
 }
 
+/**
+ * Room for a whole chunk in one request. The client's default (1,024 bytes of
+ * call data) split every chunk of 80 into three.
+ */
+const DISCOVERABILITY_CALL_BYTES = 8_192;
+
+/** How long an answer serves another scan that asks for the same space. */
+const RECENT_MS = 15_000;
+
+type Reading = {
+  at: number;
+  level: Promise<TransparencyLevel | undefined>;
+};
+
+/**
+ * Answers and reads in flight, by space. The Network list is scanned again
+ * when the census drops empty spaces from it. That scan asks for spaces the
+ * first one already has, or is still reading: it takes those answers instead
+ * of starting over. A read that gave no level is not kept.
+ */
+const recent = new Map<number, Reading>();
+
+export function resetDiscoverabilityReadsForTests() {
+  recent.clear();
+}
+
 /** One multicall per chunk. A separate eth_call per space stalled the network list. */
-async function fetchDiscoverabilityBatch(ids: number[]) {
-  const chunks: number[][] = [];
-  for (let index = 0; index < ids.length; index += DISCOVERABILITY_CHUNK) {
-    chunks.push(ids.slice(index, index + DISCOVERABILITY_CHUNK));
-  }
-  const parts = await Promise.all(
-    chunks.map(async (chunk) => {
-      try {
-        const response = await publicClient.multicall({
-          allowFailure: true,
-          contracts: chunk.map((spaceId) =>
-            getSpaceVisibility({ spaceId: BigInt(spaceId) }),
-          ),
-        });
-        return response.map((result, index) => ({
-          spaceId: chunk[index]!,
-          discoverability:
-            result.status === 'success'
-              ? discoverabilityFromResult(result.result)
-              : undefined,
-        }));
-      } catch (error) {
+function readDiscoverabilityChunk(
+  chunk: number[],
+): Promise<(TransparencyLevel | undefined)[]> {
+  return publicClient
+    .multicall({
+      allowFailure: true,
+      batchSize: DISCOVERABILITY_CALL_BYTES,
+      contracts: chunk.map((spaceId) =>
+        getSpaceVisibility({ spaceId: BigInt(spaceId) }),
+      ),
+    })
+    .then(
+      (response) =>
+        response.map((result) =>
+          result.status === 'success'
+            ? discoverabilityFromResult(result.result)
+            : undefined,
+        ),
+      (error) => {
         console.error('Failed to fetch space discoverability', error);
-        return chunk.map((spaceId) => ({
-          spaceId,
-          discoverability: undefined as TransparencyLevel | undefined,
-        }));
-      }
-    }),
+        return chunk.map(() => undefined);
+      },
+    );
+}
+
+export async function fetchDiscoverabilityBatch(ids: number[]) {
+  const now = Date.now();
+  const missing = [
+    ...new Set(
+      ids.filter((id) => {
+        const reading = recent.get(id);
+        return !reading || now - reading.at >= RECENT_MS;
+      }),
+    ),
+  ];
+  for (let index = 0; index < missing.length; index += DISCOVERABILITY_CHUNK) {
+    const chunk = missing.slice(index, index + DISCOVERABILITY_CHUNK);
+    const levels = readDiscoverabilityChunk(chunk);
+    chunk.forEach((spaceId, position) => {
+      const reading: Reading = {
+        at: now,
+        level: levels.then((list) => list[position]),
+      };
+      recent.set(spaceId, reading);
+      void reading.level.then((level) => {
+        if (level === undefined && recent.get(spaceId) === reading) {
+          recent.delete(spaceId);
+        }
+      });
+    });
+  }
+  return Promise.all(
+    ids.map(async (spaceId) => ({
+      spaceId,
+      discoverability: await recent.get(spaceId)?.level,
+    })),
   );
-  return parts.flat();
 }
 
 export function useSpacesDiscoverabilityBatch({
@@ -83,7 +135,9 @@ export function useSpacesDiscoverabilityBatch({
   const { data, isLoading } = useSWR(
     spaceIds.length > 0 ? ['batch-discoverability', spaceIds] : null,
     ([_, ids]) => fetchDiscoverabilityBatch(ids),
-    { revalidateOnFocus: false },
+    // A changed list keeps the levels it had while the new answer arrives:
+    // with none, every space reads as public for that moment.
+    { revalidateOnFocus: false, keepPreviousData: true },
   );
 
   const discoverabilityMap = useMemo(() => {

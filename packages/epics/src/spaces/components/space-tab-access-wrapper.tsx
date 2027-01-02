@@ -7,7 +7,9 @@ import { useSpaceBySlug } from '@hypha-platform/core/client';
 import { useSpaceDiscoverability } from '../hooks/use-space-discoverability';
 import { useUserSpaceState } from '../hooks/use-user-space-state.web3.rpc';
 import { useBootCovering, useBootHold } from '../../common/use-boot-hold';
+import { usePromiseValue } from '../../common/use-promise-value';
 import { checkAccess } from '../utils/transparency-access';
+import { TransparencyLevel } from './transparency-level';
 import { SpaceAccessDenied } from './space-access-denied';
 
 /** A hung access check must not pin the opening splash. */
@@ -41,6 +43,14 @@ type SpaceTabAccessWrapperProps = {
    * Other tabs leave it off so their own masks stay visible.
    */
   holdWhilePending?: boolean;
+  /**
+   * The space's on-chain access level as the page's server render reads it,
+   * sent along with the page without holding it back. Only PUBLIC is used,
+   * and only until the browser's own read answers: a public space admits
+   * every visitor, so its screen need not wait for that read. Any other
+   * level, or none, waits as before.
+   */
+  initialAccess?: Promise<number | undefined>;
 };
 
 export function SpaceTabAccessWrapper({
@@ -49,16 +59,29 @@ export function SpaceTabAccessWrapper({
   children,
   pendingFallback,
   holdWhilePending = false,
+  initialAccess,
 }: SpaceTabAccessWrapperProps) {
   const { isLoading: isAuthLoading } = useAuthentication();
   const { space } = useSpaceBySlug(spaceSlug || '');
   const effectiveSpaceId = spaceId || space?.web3SpaceId || undefined;
   const bootCovering = useBootCovering();
 
-  const { access, isLoading: isDiscoverabilityLoading } =
-    useSpaceDiscoverability({
-      spaceId: effectiveSpaceId ? BigInt(effectiveSpaceId) : undefined,
-    });
+  const {
+    access: liveAccess,
+    isLoading: isLiveAccessLoading,
+    error: liveAccessError,
+  } = useSpaceDiscoverability({
+    spaceId: effectiveSpaceId ? BigInt(effectiveSpaceId) : undefined,
+  });
+  // The server's read stands in only for PUBLIC, and only while the browser's
+  // read has neither answered nor failed.
+  const pageAccess = usePromiseValue(initialAccess);
+  const seededPublic =
+    liveAccess === undefined &&
+    !liveAccessError &&
+    pageAccess === TransparencyLevel.PUBLIC;
+  const access = seededPublic ? TransparencyLevel.PUBLIC : liveAccess;
+  const isDiscoverabilityLoading = isLiveAccessLoading && !seededPublic;
 
   const { userState, isDirectAccessPending } = useUserSpaceState({
     spaceId: effectiveSpaceId,
