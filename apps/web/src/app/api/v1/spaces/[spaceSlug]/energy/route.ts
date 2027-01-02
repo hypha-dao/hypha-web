@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   findEnergyCommunityBySpaceId,
   isMissingEnergyCommunitiesTableError,
   upsertEnergyCommunityActivation,
@@ -196,7 +196,7 @@ export async function GET(
   const { spaceSlug } = await params;
 
   try {
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

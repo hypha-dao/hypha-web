@@ -8,7 +8,7 @@ vi.mock('../queries', () => ({
 }));
 
 vi.mock('../../../space/server/queries', () => ({
-  findSpaceBySlug: vi.fn(async () => ({ id: 3, slug: 'garden' })),
+  findSpaceShellBySlug: vi.fn(async () => ({ id: 3, slug: 'garden' })),
 }));
 vi.mock('../../../space/server/get-space-members-roster', () => ({
   computeSpaceMemberEntries: vi.fn(async () => ({

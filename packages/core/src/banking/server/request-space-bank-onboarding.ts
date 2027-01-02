@@ -3,7 +3,7 @@ import {
   DEFAULT_BANK_PROVIDER,
   PENDING_EMAIL_CONFIRMATION_VALIDATION,
 } from '../constants';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import type {
   BankOnboardingResult,
   RequestSpaceBankOnboardingInput,
@@ -41,7 +41,7 @@ export async function requestSpaceBankOnboarding(
     redirectUri,
   } = input;
 
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) {
     throw new BankOnboardingError('Space not found', 404);
   }

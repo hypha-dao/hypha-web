@@ -9,7 +9,7 @@ import {
 } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
 import { isUniqueViolation } from '../../common/server/unique-violation';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import {
   SPACE_CONTEXT_CUSTOM_KEY_PREFIX,
   specialistForSectionKey,
@@ -24,7 +24,7 @@ import { storedChatRoomId } from '../discussion-room';
 import { unifyCompassDiscussionRoomsForDocument } from './link-discussion-room';
 
 async function requireSpaceId(spaceSlug: string, db: DbConfig['db']) {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return null;
   return space;
 }

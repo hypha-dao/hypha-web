@@ -1,5 +1,5 @@
 import type { QuestUpdateChange } from '@hypha-platform/core/client';
-import { questRichTextPlain } from './quest-rich-text';
+import { questRichTextPlain } from './quest-rich-text-read';
 
 export type QuestUpdateListRow =
   | { kind: 'added'; text: string; label?: string }

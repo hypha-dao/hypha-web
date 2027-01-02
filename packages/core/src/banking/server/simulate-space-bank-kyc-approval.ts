@@ -7,7 +7,7 @@ import {
 } from '../../common/server/bridge-sandbox';
 import type { DatabaseInstance } from '../../common/server/types';
 import { DEFAULT_BANK_PROVIDER } from '../constants';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import { authorizeSpaceBankOnboarding } from './authorize-space-bank-onboarding';
 import { BankOnboardingError } from './errors';
 import { mapBridgeApiError } from './map-bridge-api-error';
@@ -48,7 +48,7 @@ export async function simulateSpaceBankKycApproval(
 
   const { spaceSlug, authToken, includeKybData = true } = input;
 
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) {
     throw new BankOnboardingError('Space not found', 404);
   }

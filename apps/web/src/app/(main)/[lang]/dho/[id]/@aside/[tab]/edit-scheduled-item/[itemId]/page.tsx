@@ -5,7 +5,7 @@ import { getDhoPathCalendar } from '../../../../@tab/calendar/constants';
 import { Locale } from '@hypha-platform/i18n';
 import {
   findScheduledItemById,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { notFound } from 'next/navigation';
@@ -25,7 +25,7 @@ export default async function EditScheduledItemPage({ params }: PageProps) {
   if (!Number.isFinite(itemId) || itemId <= 0) notFound();
 
   const [spaceFromDb, scheduledItem] = await Promise.all([
-    findSpaceBySlug({ slug: id }, { db }),
+    findSpaceShellBySlug({ slug: id }, { db }),
     findScheduledItemById({ id: itemId }, { db }),
   ]);
 

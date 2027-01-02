@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import useSWR from 'swr';
+import { allSpacesKey } from '@hypha-platform/core/swr-keys';
 import { useMe, type Address, type Space } from '@hypha-platform/core/client';
 import { useMemberWeb3SpaceIds } from '../spaces/hooks/use-member-web3-space-ids';
 
@@ -22,8 +23,9 @@ export function useMemberNamedSpaces(): MemberNamedSpace[] {
     personAddress: person?.address as Address | undefined,
   });
   const { data: allSpaces = [] } = useSWR<Space[]>(
-    '/api/v1/spaces?parentOnly=false',
-    async (url: string) => {
+    // The key every reader of this list shares: one request for all of them.
+    allSpacesKey(),
+    async ([url]) => {
       const response = await fetch(url, {
         headers: { Accept: 'application/json' },
       });

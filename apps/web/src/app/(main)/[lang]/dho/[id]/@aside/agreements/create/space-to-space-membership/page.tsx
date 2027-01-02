@@ -8,7 +8,7 @@ import { getDhoPathAgreements } from '../../../../@tab/agreements/constants';
 import {
   getAllSpaces,
   type Space,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '@hypha-platform/core/server';
 import { Plugin } from '../../../../_components/plugins';
 import { db } from '@hypha-platform/storage-postgres';
@@ -26,7 +26,7 @@ export default async function SpaceToSpaceMembershipPage({
   const { lang, id } = await params;
   const successfulUrl = getDhoPathAgreements(lang as Locale, id);
 
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
 
   if (!spaceFromDb) notFound();
   const { id: spaceId, web3SpaceId } = spaceFromDb;

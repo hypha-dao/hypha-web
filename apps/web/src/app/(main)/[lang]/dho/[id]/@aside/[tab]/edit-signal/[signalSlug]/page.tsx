@@ -4,7 +4,7 @@ import { getDhoPathCoherence } from '../../../../@tab/coherence/constants';
 import { Locale } from '@hypha-platform/i18n';
 import {
   COHERENCE_SIGNAL_TYPES,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getCoherenceBySlug,
 } from '@hypha-platform/core/server';
 import { notFound } from 'next/navigation';
@@ -23,7 +23,7 @@ export default async function EditSignalPage({ params }: PageProps) {
   const { lang, id, signalSlug } = await params;
 
   const [spaceFromDb, signal] = await Promise.all([
-    findSpaceBySlug({ slug: id }, { db }),
+    findSpaceShellBySlug({ slug: id }, { db }),
     getCoherenceBySlug({ slug: signalSlug }),
   ]);
 

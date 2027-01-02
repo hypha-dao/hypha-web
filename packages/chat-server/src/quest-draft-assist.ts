@@ -22,7 +22,7 @@ import {
 } from '@hypha-platform/core/client';
 import {
   computeSpaceMemberEntries,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getSpaceQuestBySlug,
   hyphaAssistantOrigin,
   listSpaceContextSections,
@@ -271,7 +271,7 @@ export async function assistSpaceQuestDraft({
 
   const [space, contextOverview, existingQuest, rosterEntries] =
     await Promise.all([
-      findSpaceBySlug({ slug: spaceSlug }, { db }).catch(() => null),
+      findSpaceShellBySlug({ slug: spaceSlug }, { db }).catch(() => null),
       listSpaceContextSections({ spaceSlug }, { db }).catch(() => null),
       questSlug
         ? getSpaceQuestBySlug({ spaceSlug, questSlug }, { db }).catch(

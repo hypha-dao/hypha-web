@@ -33,6 +33,8 @@ vi.mock('@hypha-platform/epics/screen-prefetch', () => ({
   useScreenPrefetchAllowed: () => env.prefetchAllowed,
 }));
 
+import { forgetSharedGets, sharedGet } from '@hypha-platform/core/shared-get';
+import { spaceEnergyKey } from '@hypha-platform/core/swr-keys';
 import { PrefetchMainTabs } from '../prefetch-main-tabs';
 
 const ENERGY = '/api/v1/spaces/garden/energy';
@@ -79,6 +81,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  forgetSharedGets(() => true);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -162,6 +165,73 @@ describe('PrefetchMainTabs: energy data of the last space', () => {
     view.rerender(tree());
     await goIdle();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the entry under the key the energy screen reads', async () => {
+    render(tree());
+    await goIdle();
+    expect(spaceEnergyKey('garden')).toEqual([ENERGY]);
+    expect(
+      cache.get(unstable_serialize(spaceEnergyKey('garden')))?.data,
+    ).toEqual({ community: 'garden' });
+    // One entry: nothing under the bare URL or under the token.
+    expect(cache.get(unstable_serialize(ENERGY))).toBeUndefined();
+    expect(
+      cache.get(unstable_serialize([ENERGY, 'token-sentinel'])),
+    ).toBeUndefined();
+  });
+
+  it('shares its request with the energy screen opening while it is on its way', async () => {
+    const release: Array<(response: Response) => void> = [];
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          release.push(resolve);
+        }),
+    );
+    render(tree());
+    await goIdle();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // What `useSpaceEnergy` sends: the same URL, the same token.
+    const screen = sharedGet(ENERGY, {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer token-sentinel',
+    });
+    // Someone without that token is never given the same answer.
+    const visitor = sharedGet(ENERGY, { 'Content-Type': 'application/json' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      release[0]!(Response.json({ community: 'garden' }));
+      release[1]!(Response.json({ error: 'refused' }, { status: 401 }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(await screen).toEqual({
+      kind: 'ok',
+      status: 200,
+      data: { community: 'garden' },
+      joined: true,
+    });
+    const refused = await visitor;
+    expect(refused).toMatchObject({ kind: 'http-error', status: 401 });
+    expect(refused).not.toHaveProperty('data');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(cache.get(unstable_serialize([ENERGY]))?.data).toEqual({
+      community: 'garden',
+    });
+  });
+
+  it('a failed warm-up writes nothing', async () => {
+    fetchMock.mockImplementation(
+      async () => new Response('busy', { status: 503 }),
+    );
+    render(tree());
+    await goIdle();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const entry = cache.get(unstable_serialize([ENERGY]));
+    expect(entry?.data).toBeUndefined();
+    expect(entry?.error).toBeUndefined();
   });
 
   it('leaves it to the space when that space is the one on screen', async () => {

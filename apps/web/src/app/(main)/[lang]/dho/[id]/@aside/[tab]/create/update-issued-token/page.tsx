@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { PATH_SELECT_SETTINGS_ACTION } from '@web/app/constants';
 import { getDhoPathAgreements } from '../../../../@tab/agreements/constants';
 import {
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getAllSpaces,
   findAllPeopleWithoutPagination,
 } from '@hypha-platform/core/server';
@@ -25,7 +25,7 @@ export default async function UpdateIssuedTokenPage({
   const { hideBack = 'false' } = await searchParams;
   const hideBackUrl = hideBack?.toLowerCase?.() === 'true';
 
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
 
   if (!spaceFromDb) notFound();
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   web3Client,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getTokenPrice,
   getTokenBalancesByAddress,
   getBalance,
@@ -45,7 +45,7 @@ export async function GET(
   const bestEffort = request.nextUrl.searchParams.get('bestEffort') === 'true';
 
   try {
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space || !canConvertToBigInt(space.web3SpaceId)) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

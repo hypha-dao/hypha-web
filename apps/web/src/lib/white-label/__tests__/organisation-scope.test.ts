@@ -1,19 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { findSpace, findSpaceBySlug, getOrgSpaces, readContract } = vi.hoisted(
-  () => ({
+const { findSpace, findSpaceShellBySlug, getOrgSpaces, readContract } =
+  vi.hoisted(() => ({
     findSpace: vi.fn(),
-    findSpaceBySlug: vi.fn(),
+    findSpaceShellBySlug: vi.fn(),
     getOrgSpaces: vi.fn(),
     readContract: vi.fn(),
-  }),
-);
+  }));
 
 vi.mock('@hypha-platform/storage-postgres', () => ({
   db: { query: { spaces: { findFirst: findSpace } } },
 }));
 vi.mock('@hypha-platform/core/server', () => ({
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getAllOrganizationSpacesForNodeById: getOrgSpaces,
   web3Client: { readContract },
 }));
@@ -51,7 +50,7 @@ beforeEach(() => {
   resetMappedHostScopeCache();
   resetPublicSpacesCache();
   findSpace.mockResolvedValue(OWN);
-  findSpaceBySlug.mockResolvedValue({ id: 7, web3SpaceId: 42 });
+  findSpaceShellBySlug.mockResolvedValue({ id: 7, web3SpaceId: 42 });
   getOrgSpaces.mockResolvedValue(TREE);
   readContract.mockImplementation(async ({ spaceId }: { spaceId: bigint }) => {
     const level = LEVELS[Number(spaceId)];
@@ -85,7 +84,7 @@ describe('GET /api/v1/spaces/:slug/organisation', () => {
   });
 
   it('mapped host: another Space than its own is a 404', async () => {
-    findSpaceBySlug.mockResolvedValue({ id: 99, web3SpaceId: 50 });
+    findSpaceShellBySlug.mockResolvedValue({ id: 99, web3SpaceId: 50 });
     expect((await call(true, 'other-space')).status).toBe(404);
     expect(getOrgSpaces).not.toHaveBeenCalled();
   });

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { erc20Abi, formatUnits, isAddress, parseAbiItem } from 'viem';
 
 import {
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getSpaceMembersRoster,
   getTokenHoldingsBySpaceSlug,
   web3Client,
@@ -108,7 +108,7 @@ export async function GET(
   const { spaceSlug } = await params;
 
   try {
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

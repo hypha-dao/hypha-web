@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getPayingSpacesMetrics,
   isPayingSpacesDashboardEnabled,
   verifyPrivyAuthToken,
@@ -47,7 +47,7 @@ export async function GET(
       );
     }
 
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

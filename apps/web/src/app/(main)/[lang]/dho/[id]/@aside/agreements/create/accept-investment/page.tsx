@@ -7,7 +7,7 @@ import { getDhoPathAgreements } from '../../../../@tab/agreements/constants';
 import { Plugin } from '../../../../_components/plugins';
 import { notFound } from 'next/navigation';
 import { PATH_SELECT_CREATE_ACTION } from '@web/app/constants';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
+import { findSpaceShellBySlug } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { fetchMembersAndSpaces } from '@web/utils/fetch-users-members';
 
@@ -20,7 +20,7 @@ export default async function CreateAcceptInvestmentPage({
 }: PageProps) {
   const { lang, id } = await params;
 
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
 
   if (!spaceFromDb) notFound();
 

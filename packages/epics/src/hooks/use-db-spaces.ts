@@ -3,6 +3,7 @@
 import React from 'react';
 import useSWR from 'swr';
 import { Space } from '@hypha-platform/core/server';
+import { spacesListKey } from '@hypha-platform/core/swr-keys';
 
 type UseDbSpacesReturn = {
   spaces: Space[];
@@ -34,7 +35,7 @@ export const useDbSpaces = ({
     data: spaces,
     isLoading,
     mutate,
-  } = useSWR([endpoint], ([endpoint]) =>
+  } = useSWR(spacesListKey(endpoint), ([endpoint]) =>
     fetch(endpoint).then((res) => {
       if (!res.ok) {
         throw new Error('Failed to fetch spaces');

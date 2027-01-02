@@ -20,6 +20,8 @@ import {
 } from '@hypha-platform/storage-postgres';
 
 import type { DbConfig } from '../../server';
+import type { Person } from '../types';
+import { resolvedPersonRow } from './resolved-person-row';
 import { personColumns } from './queries';
 import {
   readPrimaryOrientation,
@@ -1183,8 +1185,14 @@ export async function getMemberIntelligence(
     connectionLimit,
     connectionQuery,
     scope = 'full',
+    person: resolvedPerson,
   }: {
     personId: number;
+    /**
+     * The person with this id, when the caller has just read them from this same `db`
+     * (`resolveMemberCaller`). Their row, and the orientation on it, are then not read again.
+     */
+    person?: Person | null;
     limit?: number;
     connectionLimit?: number;
     connectionQuery?: string;
@@ -1198,12 +1206,21 @@ export async function getMemberIntelligence(
 ): Promise<MemberIntelligence | null> {
   const listLimit = Math.min(Math.max(limit, 1), 24);
 
-  const [person] = await db
-    .select(personColumns())
-    .from(people)
-    .where(eq(people.id, personId))
-    .limit(1);
+  const known = resolvedPersonRow(resolvedPerson, personId);
+  const person =
+    known ??
+    (
+      await db
+        .select(personColumns())
+        .from(people)
+        .where(eq(people.id, personId))
+        .limit(1)
+    )[0];
   if (!person?.slug) return null;
+  // `undefined` on a person built without it (not by the people queries): read it then.
+  const knownOrientation = known
+    ? resolvedPerson?.primaryOrientation
+    : undefined;
   const capitalAskCountPromise = readSlice(
     'capitalAsks',
     async () =>
@@ -1223,7 +1240,13 @@ export async function getMemberIntelligence(
     0,
   );
   const [primaryOrientation, spaceRows] = await Promise.all([
-    readSlice('orientation', () => readPrimaryOrientation(db, person.id), null),
+    knownOrientation !== undefined
+      ? knownOrientation
+      : readSlice(
+          'orientation',
+          () => readPrimaryOrientation(db, person.id),
+          null,
+        ),
     readSlice(
       'spaces',
       () => loadChainMemberSpaces(person.address, { db }),

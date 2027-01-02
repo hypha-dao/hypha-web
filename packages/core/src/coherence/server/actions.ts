@@ -44,7 +44,10 @@ import {
 import type { CoherenceUpvoteSummary } from '../types';
 import { getMemberVotingPower } from './web3/get-member-voting-power';
 import { findPersonsBySlug } from '../../people/server/queries';
-import { findSpaceById, findSpaceBySlug } from '../../space/server/queries';
+import {
+  findSpaceById,
+  findSpaceShellBySlug,
+} from '../../space/server/queries';
 import { authorizeSpacePanelInteraction } from '../../space/server/authorize-space-panel-interaction';
 import { newlyMentionedSlugs } from '../signal-mentions';
 import {
@@ -537,7 +540,7 @@ export async function mergeCoherenceTagsAction(
   if (!self?.id) {
     throw new Error('Could not resolve authenticated user for merge tags');
   }
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) {
     throw new Error('Space not found');
   }
@@ -664,7 +667,7 @@ export async function getMySignalVotingPowerAction(
   if (!authToken) return null;
   const self = await findSelf({ db: getDb({ authToken }) });
   if (!self?.address) return null;
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (space?.web3SpaceId == null) return null;
   const { votingPower, tokenDecimals } = await getMemberVotingPower({
     memberAddress: self.address as `0x${string}`,

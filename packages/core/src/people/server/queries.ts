@@ -7,11 +7,24 @@ import {
   spaces,
   documents,
 } from '@hypha-platform/storage-postgres';
-import { sql, eq, inArray, and, notLike, or, isNull, ne } from 'drizzle-orm';
+import {
+  sql,
+  eq,
+  inArray,
+  and,
+  notLike,
+  or,
+  isNull,
+  ne,
+  type SQL,
+} from 'drizzle-orm';
 import invariant from 'tiny-invariant';
 import { DatabaseInstance, DbConfig } from '../../server';
-import { readPrimaryOrientation } from './primary-orientation-column';
-import { readNetworkOffer } from './network-offer';
+import {
+  isMissingPrimaryOrientationColumn,
+  readPrimaryOrientation,
+} from './primary-orientation-column';
+import { isMissingNetworkOfferColumn, readNetworkOffer } from './network-offer';
 import { SPACE_ACTOR_SUB_PREFIX } from './space-actor-person';
 
 const nullToUndefined = <T>(value: T | null): T | undefined =>
@@ -57,6 +70,56 @@ export const getDefaultFields = () => {
   };
 };
 
+/** What `readNetworkOffer` makes of the stored value: trimmed, and null when empty or unset. */
+const normalizeNetworkOffer = (value: unknown): string | null =>
+  typeof value === 'string' ? value.trim() || null : null;
+
+/**
+ * One person with `primary_orientation` and `network_offer`, in a single query.
+ *
+ * Every query is an HTTP round trip to the database, and this read opens every authenticated
+ * request, so the two later columns are selected with the row instead of in two more queries.
+ * A database that does not have one of them yet (before its migration) refuses the single
+ * query; only then does the read fall back to the three separate ones, which tolerate a
+ * missing column each on its own. The result is the same either way.
+ */
+async function findOnePerson(
+  db: DatabaseInstance,
+  where: SQL | undefined,
+): Promise<Person | null> {
+  let row;
+  try {
+    [row] = await db
+      .select({
+        ...personColumns(),
+        primaryOrientation: sql<string | null>`primary_orientation`,
+        networkOffer: sql<string | null>`network_offer`,
+      })
+      .from(people)
+      .where(where)
+      .limit(1);
+  } catch (error) {
+    if (
+      !isMissingPrimaryOrientationColumn(error) &&
+      !isMissingNetworkOfferColumn(error)
+    ) {
+      throw error;
+    }
+    const [dbPerson] = await db
+      .select(personColumns())
+      .from(people)
+      .where(where)
+      .limit(1);
+    return mapPersonRow(db, dbPerson);
+  }
+  if (!row) return null;
+  return mapToDomainPerson({
+    ...row,
+    networkOffer: normalizeNetworkOffer(row.networkOffer),
+  });
+}
+
+/** The separate reads of the two later columns, for a database that lacks one of them. */
 async function mapPersonRow(
   db: DatabaseInstance,
   dbPerson: { id: number } | undefined,
@@ -228,15 +291,7 @@ export const findPersonById = async (
   { id }: FindPersonByIdInput,
   { db }: DbConfig,
 ) => {
-  const [dbPerson] = await db
-    .select(personColumns())
-    .from(people)
-    .where(eq(people.id, id))
-    .limit(1);
-
-  if (!dbPerson) return null;
-
-  return mapPersonRow(db, dbPerson);
+  return findOnePerson(db, eq(people.id, id));
 };
 
 export type FindPersonByWeb3AddressInput = {
@@ -246,14 +301,10 @@ export const findPersonByWeb3Address = async (
   { address }: FindPersonByWeb3AddressInput,
   { db }: DbConfig,
 ) => {
-  const [person] = await db
-    .select(personColumns())
-    .from(people)
-    .where(eq(sql`upper(${people.address})`, address.toUpperCase()))
-    .limit(1);
-  if (!person) return null;
-
-  return mapPersonRow(db, person);
+  return findOnePerson(
+    db,
+    eq(sql`upper(${people.address})`, address.toUpperCase()),
+  );
 };
 
 export type FindPeopleByWeb3AddressesInput = {
@@ -284,14 +335,7 @@ export const findPersonByEmail = async (
   const normalized = email.trim().toLowerCase();
   if (!normalized) return null;
 
-  const [person] = await db
-    .select(personColumns())
-    .from(people)
-    .where(eq(sql`lower(${people.email})`, normalized))
-    .limit(1);
-  if (!person) return null;
-
-  return mapPersonRow(db, person);
+  return findOnePerson(db, eq(sql`lower(${people.email})`, normalized));
 };
 
 export type FindPersonBySpaceIdInput = { spaceId: number };
@@ -413,30 +457,13 @@ export const findPersonBySlug = async (
   { slug }: FindPersonBySlugInput,
   { db }: DbConfig,
 ) => {
-  const [dbPerson] = await db
-    .select(personColumns())
-    .from(people)
-    .where(eq(people.slug, slug))
-    .limit(1);
-
-  if (!dbPerson) return null;
-
-  return mapPersonRow(db, dbPerson);
+  return findOnePerson(db, eq(people.slug, slug));
 };
 
 export const findSelf = async ({ db }: DbConfig) => {
   try {
-    const [dbPerson] = await db
-      .select(personColumns())
-      .from(people)
-      .where(sql`sub = auth.user_id()`)
-      .limit(1);
-
-    if (!dbPerson) {
-      return null;
-    }
-
-    return mapPersonRow(db, dbPerson);
+    // Awaited here so a failed read is reported by the catch below.
+    return await findOnePerson(db, sql`sub = auth.user_id()`);
   } catch (error) {
     console.error('Error finding authenticated user:', error);
     throw error instanceof Error
@@ -628,14 +655,7 @@ export const findPersonBySub = async (
   { sub }: FindPersonBySubInput,
   { db }: DbConfig,
 ) => {
-  const [person] = await db
-    .select(personColumns())
-    .from(people)
-    .where(eq(people.sub, sub))
-    .limit(1);
-  if (!person) return null;
-
-  return mapPersonRow(db, person);
+  return findOnePerson(db, eq(people.sub, sub));
 };
 
 const PEOPLE_BY_SUBS_LIMIT = 40;

@@ -64,7 +64,7 @@ function tools(state: QuestHelperAgentState): AgentTools {
 beforeEach(() => {
   generateText.mockReset();
   process.env.OPENROUTER_API_KEY = 'test-key';
-  vi.spyOn(questServer, 'findSpaceBySlug').mockResolvedValue(null);
+  vi.spyOn(questServer, 'findSpaceShellBySlug').mockResolvedValue(null);
   vi.spyOn(questServer, 'listSpaceContextSections').mockResolvedValue(
     null as never,
   );

@@ -33,6 +33,7 @@ import { Locale } from '@hypha-platform/i18n';
 import { PATH_SELECT_SETTINGS_ACTION } from '@web/app/constants';
 import { useTranslations } from 'next-intl';
 import { mutate } from 'swr';
+import { allSpacesKey, spaceBySlugKey } from '@hypha-platform/core/swr-keys';
 
 type SpaceConfigurationClientProps = {
   enableNetworkMap: boolean;
@@ -59,31 +60,34 @@ async function refreshSpaceCaches({
   nextSlug: string;
   updatedSpace: Space | null;
 }) {
-  const refreshKeys = new Set<string>([
-    `/api/v1/spaces/${previousSlug}`,
-    `/api/v1/spaces/${nextSlug}`,
-    '/api/v1/spaces?parentOnly=false',
+  // One entry when the slug did not change.
+  const spaceKeys = [
+    ...new Set<string>([
+      spaceBySlugKey(previousSlug),
+      spaceBySlugKey(nextSlug),
+    ]),
+  ];
+  const listKeys = [
+    // The list of all spaces, under the key its readers share.
+    allSpacesKey(),
     `/api/v1/spaces?slugs=${nextSlug}&parentOnly=false`,
-  ]);
+  ];
+  const refreshKeys = [...spaceKeys, ...listKeys];
 
-  const results = await Promise.allSettled(
-    [...refreshKeys].map((key) => {
-      if (
-        updatedSpace &&
-        (key === `/api/v1/spaces/${previousSlug}` ||
-          key === `/api/v1/spaces/${nextSlug}`)
-      ) {
-        return mutate(key, updatedSpace, { revalidate: true });
-      }
-      return mutate(key);
-    }),
-  );
+  const results = await Promise.allSettled([
+    ...spaceKeys.map((key) =>
+      updatedSpace
+        ? mutate(key, updatedSpace, { revalidate: true })
+        : mutate(key),
+    ),
+    ...listKeys.map((key) => mutate(key)),
+  ]);
 
   results.forEach((result, index) => {
     if (result.status === 'rejected') {
       console.error(
         '[SpaceConfiguration] Failed to refresh space cache before navigation',
-        { key: [...refreshKeys][index], error: result.reason },
+        { key: refreshKeys[index], error: result.reason },
       );
     }
   });

@@ -2,7 +2,7 @@ import { db } from '@hypha-platform/storage-postgres';
 
 import type { Person } from '../../people/types';
 import { resolvePersonFromAuthToken } from '../../people/server/resolve-person-from-auth-token';
-import { findSpaceBySlug } from './queries';
+import { findSpaceShellBySlug } from './queries';
 import { hasPostgresSpaceMembership } from './check-space-access-for-roster';
 import { isOnChainMemberOrDelegate } from './is-on-chain-member-or-delegate';
 
@@ -16,7 +16,7 @@ export async function authorizeSpacePanelInteraction({
   { authorized: true; person: Person } | { authorized: false; message: string }
 > {
   try {
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return { authorized: false, message: 'Space not found.' };
     }
@@ -66,7 +66,7 @@ export async function authorizeSpacePanelInteraction({
     console.error('[authorizeSpacePanelInteraction]', error);
     try {
       const person = await resolvePersonFromAuthToken(authToken);
-      const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+      const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
       if (!person?.id || !space) {
         return {
           authorized: false,

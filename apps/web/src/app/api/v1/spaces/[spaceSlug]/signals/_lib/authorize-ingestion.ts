@@ -5,7 +5,7 @@ import {
   findCoherenceBySlug,
   findPersonByEmail,
   findPersonByWeb3Address,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   normalizeCoherence,
   type AuthenticatedSpaceApiKey,
   type Person,
@@ -13,7 +13,7 @@ import {
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 
-type Space = NonNullable<Awaited<ReturnType<typeof findSpaceBySlug>>>;
+type Space = NonNullable<Awaited<ReturnType<typeof findSpaceShellBySlug>>>;
 
 export type IngestionContext = {
   space: Space;
@@ -32,7 +32,7 @@ export async function authorizeIngestion(
   spaceSlug: string,
   requiredScope: SpaceApiKeyScope,
 ): Promise<{ context: IngestionContext } | { response: NextResponse }> {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) {
     return {
       response: NextResponse.json(

@@ -11,7 +11,7 @@ vi.mock('../../space/server/queries', () => ({
     id,
     slug: 'space-one',
   })),
-  findSpaceBySlug: vi.fn(async () => null),
+  findSpaceShellBySlug: vi.fn(async () => null),
 }));
 vi.mock('../../space/server/authorize-space-panel-interaction', () => ({
   authorizeSpacePanelInteraction: vi.fn(async () => ({

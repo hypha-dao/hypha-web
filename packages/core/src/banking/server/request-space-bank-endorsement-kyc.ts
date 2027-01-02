@@ -1,7 +1,7 @@
 import type { DatabaseInstance } from '../../common/server/types';
 import { DEFAULT_BANK_PROVIDER } from '../constants';
 import type { RequestEndorsementKycInput } from '../types';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import { BankOnboardingError } from './errors';
 import { authorizeSpaceBankOnboarding } from './authorize-space-bank-onboarding';
 import { findBankCustomerBySpaceAndProvider } from './queries';
@@ -18,7 +18,7 @@ export async function requestSpaceBankEndorsementKyc(
   status: Awaited<ReturnType<typeof buildPublicStatusFromCustomer>>;
   kycLinkUrl: string;
 }> {
-  const space = await findSpaceBySlug({ slug: input.spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: input.spaceSlug }, { db });
   if (!space) {
     throw new BankOnboardingError('Space not found', 404);
   }

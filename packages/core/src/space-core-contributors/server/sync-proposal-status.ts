@@ -1,7 +1,7 @@
 import { inArray } from 'drizzle-orm';
 import { documents } from '@hypha-platform/storage-postgres';
 import type { DbConfig } from '../../common/server/types';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import {
   attachProposalStatusToDocument,
   fetchProposalOutcomeSetsForSpace,
@@ -41,7 +41,7 @@ export async function syncSpaceCoreContributorProposalStatuses(
       .from(documents)
       .where(inArray(documents.id, documentIds));
 
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     const outcomes =
       space?.web3SpaceId != null
         ? await fetchProposalOutcomeSetsForSpace(space.web3SpaceId, {

@@ -25,6 +25,10 @@ import {
   isNetworkPath,
 } from '@hypha-platform/epics/route-paths';
 import useSWR from 'swr';
+import {
+  spaceBySlugKey,
+  spaceOrganisationKey,
+} from '@hypha-platform/core/swr-keys';
 import { fetchJson } from '@hypha-platform/core/fetch-json';
 import type { Space } from '@hypha-platform/core/space-types';
 import Image from 'next/image';
@@ -113,7 +117,7 @@ export function ConnectedMenuTop({
     isLoading: spaceLoading,
     error: spaceError,
   } = useSWR<Space>(
-    activeSpaceSlug ? `/api/v1/spaces/${activeSpaceSlug}` : null,
+    activeSpaceSlug ? spaceBySlugKey(activeSpaceSlug) : null,
     (url: string) => fetchJson<Space>(url, { cache: 'no-store' }, 'space'),
   );
   const {
@@ -121,7 +125,7 @@ export function ConnectedMenuTop({
     isLoading: organisationLoading,
     error: organisationError,
   } = useSWR<Space[]>(
-    activeSpaceSlug ? `/api/v1/spaces/${activeSpaceSlug}/organisation` : null,
+    activeSpaceSlug ? spaceOrganisationKey(activeSpaceSlug) : null,
     (url: string) =>
       fetchJson<Space[]>(url, { cache: 'no-store' }, 'organisation spaces'),
   );

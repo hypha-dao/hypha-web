@@ -41,7 +41,10 @@ import {
 import { PageMessageScope } from '@web/components/page-message-scope';
 
 import { DeferredFooter } from '@web/components/deferred-footer';
-import { ConnectedButtonProfile } from '@web/components/connected-button-profile';
+import {
+  ConnectedButtonProfile,
+  ConnectedPostLoginController,
+} from '@web/components/connected-button-profile';
 import { ConditionalMatrixProvider } from '@web/components/conditional-matrix-provider';
 import { fileRouter } from '@hypha-platform/core/file-router';
 import { TooltipProvider } from '@hypha-platform/ui';
@@ -359,6 +362,7 @@ export default async function RootLayout({
                                       <ConnectedButtonProfile
                                         newUserRedirectPath="/profile/signup"
                                         baseRedirectPath={`/${locale}/home`}
+                                        runPostLoginEffects={false}
                                         navItems={[
                                           {
                                             label: navHomeLabel,
@@ -412,9 +416,18 @@ export default async function RootLayout({
                               >
                                 <div className="hidden xl:flex">
                                   <Suspense fallback={null}>
+                                    {/* The post-login redirect and profile
+                                        effects, once: both header buttons
+                                        (mobile above, desktop below) leave
+                                        them to this. */}
+                                    <ConnectedPostLoginController
+                                      newUserRedirectPath="/profile/signup"
+                                      baseRedirectPath={`/${locale}/home`}
+                                    />
                                     <ConnectedButtonProfile
                                       newUserRedirectPath="/profile/signup"
                                       baseRedirectPath={`/${locale}/home`}
+                                      runPostLoginEffects={false}
                                       navItems={[
                                         {
                                           label: navHomeLabel,

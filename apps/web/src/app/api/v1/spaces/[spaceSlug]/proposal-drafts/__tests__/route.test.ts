@@ -48,7 +48,7 @@ vi.mock('@hypha-platform/core/server', () => {
   return {
     connectionFor: () => ({}),
     isProposalDraftTypeKey: (value: string) => TYPES.has(value),
-    findSpaceBySlug: async ({ slug }: { slug: string }) =>
+    findSpaceShellBySlug: async ({ slug }: { slug: string }) =>
       slug in state.spaces ? { id: state.spaces[slug], slug } : null,
     resolvePersonFromAuthToken: async (token: string) =>
       token in state.people ? { id: state.people[token] } : null,

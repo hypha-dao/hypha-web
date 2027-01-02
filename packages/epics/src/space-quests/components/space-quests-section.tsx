@@ -76,7 +76,7 @@ import {
   useSpaceQuests,
   type QuestSpaceMember,
 } from '../hooks/use-space-quests';
-import { questRichTextPlain } from '../utils/quest-rich-text';
+import { questRichTextPlain } from '../utils/quest-rich-text-read';
 import { formatRelativeTimeShort } from '../../common/format-relative-time-short';
 
 function chainSpaceId(value: unknown): number | null {

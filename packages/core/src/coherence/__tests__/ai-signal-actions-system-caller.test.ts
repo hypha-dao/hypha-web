@@ -17,7 +17,7 @@ vi.mock('../../people/server/queries', () => ({
 }));
 vi.mock('../../space/server', () => ({
   checkSpaceAccessForSpace: vi.fn(),
-  findSpaceBySlug: vi.fn(),
+  findSpaceShellBySlug: vi.fn(),
 }));
 vi.mock('../../space/server/web3', () => ({
   getAllOrganizationSpacesForNodeById: vi.fn(),
@@ -32,7 +32,10 @@ import {
   relaySystemAiSignalToEcosystemSpace,
 } from '../server/ai-signal-actions-system';
 import { findSelf } from '../../people/server/queries';
-import { checkSpaceAccessForSpace, findSpaceBySlug } from '../../space/server';
+import {
+  checkSpaceAccessForSpace,
+  findSpaceShellBySlug,
+} from '../../space/server';
 import { getAllOrganizationSpacesForNodeById } from '../../space/server/web3';
 import { createCoherence } from '../server/mutations';
 import { jobOrigin } from '../../origin';
@@ -41,7 +44,7 @@ const testOrigin = jobOrigin('signal-orchestrator');
 
 const mockedFindSelf = vi.mocked(findSelf);
 const mockedCheckAccess = vi.mocked(checkSpaceAccessForSpace);
-const mockedFindSpaceBySlug = vi.mocked(findSpaceBySlug);
+const mockedFindSpaceBySlug = vi.mocked(findSpaceShellBySlug);
 const mockedCreateCoherence = vi.mocked(createCoherence);
 const mockedGetEcosystemSpaces = vi.mocked(getAllOrganizationSpacesForNodeById);
 

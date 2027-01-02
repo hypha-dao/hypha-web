@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-const findSpaceBySlug = vi.hoisted(() => vi.fn());
+const findSpaceShellBySlug = vi.hoisted(() => vi.fn());
 const listSpaceContextSections = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../space/server/queries', () => ({
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 }));
 vi.mock('../queries', () => ({
   listSpaceContextSections,
@@ -52,8 +52,8 @@ function query(rows: unknown[]) {
 
 describe('updateSpaceContextSection atomic patch', () => {
   beforeEach(() => {
-    findSpaceBySlug.mockReset();
-    findSpaceBySlug.mockResolvedValue({ id: 95, slug: 'alpha' });
+    findSpaceShellBySlug.mockReset();
+    findSpaceShellBySlug.mockResolvedValue({ id: 95, slug: 'alpha' });
     listSpaceContextSections.mockReset();
     listSpaceContextSections.mockResolvedValue({ sections: [] });
   });

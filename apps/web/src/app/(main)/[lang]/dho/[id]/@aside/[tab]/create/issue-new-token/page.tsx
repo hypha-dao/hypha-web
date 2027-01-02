@@ -6,7 +6,7 @@ import { Plugin } from '../../../../_components/plugins';
 import { PATH_SELECT_SETTINGS_ACTION } from '@web/app/constants';
 import { getDhoPathAgreements } from '../../../../@tab/agreements/constants';
 import {
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getAllSpaces,
   findAllPeopleWithoutPagination,
 } from '@hypha-platform/core/server';
@@ -26,7 +26,7 @@ export default async function IssueNewTokenPage({
   const hideBackUrl = hideBack?.toLowerCase?.() === 'true';
 
   // TODO: implement authorization
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
 
   if (!spaceFromDb) notFound();
 

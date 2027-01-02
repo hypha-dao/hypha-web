@@ -16,6 +16,10 @@ import { SpaceLoadingBackdrop } from './space-loading-backdrop';
 import { Button } from '@hypha-platform/ui';
 import { useTranslations } from 'next-intl';
 import { useSWRConfig } from 'swr';
+import {
+  spaceBySlugKey,
+  spaceOrganisationKey,
+} from '@hypha-platform/core/swr-keys';
 
 interface CreateSpaceFormProps {
   parentSpaceId: number | null;
@@ -109,7 +113,7 @@ export const CreateSubspaceForm = ({
           if (seed) {
             mutationPromises.push(
               mutate(
-                [`/api/v1/spaces/${parentSpaceSlug}/organisation`, jwt],
+                spaceOrganisationKey(parentSpaceSlug),
                 (current: Space[] = []) => {
                   if (
                     current.some(
@@ -124,24 +128,18 @@ export const CreateSubspaceForm = ({
               ),
             );
           }
-          mutationPromises.push(
-            mutate([`/api/v1/spaces/${parentSpaceSlug}/organisation`, jwt]),
-          );
+          mutationPromises.push(mutate(spaceOrganisationKey(parentSpaceSlug)));
         }
-        mutationPromises.push(mutate(`/api/v1/spaces/${parentSpaceSlug}`));
+        mutationPromises.push(mutate(spaceBySlugKey(parentSpaceSlug)));
 
         if (seed && spaceSlug) {
           mutationPromises.push(
-            mutate(`/api/v1/spaces/${spaceSlug}`, seed.optimisticSpace, {
+            mutate(spaceBySlugKey(spaceSlug), seed.optimisticSpace, {
               revalidate: false,
             }),
-            mutate(
-              `/api/v1/spaces/${spaceSlug}/organisation`,
-              seed.organisationSpaces,
-              {
-                revalidate: false,
-              },
-            ),
+            mutate(spaceOrganisationKey(spaceSlug), seed.organisationSpaces, {
+              revalidate: false,
+            }),
           );
         }
 
@@ -163,8 +161,8 @@ export const CreateSubspaceForm = ({
             if (result.status === 'rejected') {
               const key =
                 index === 0
-                  ? `/api/v1/spaces/${spaceSlug}`
-                  : `/api/v1/spaces/${spaceSlug}/organisation`;
+                  ? spaceBySlugKey(spaceSlug)
+                  : spaceOrganisationKey(spaceSlug);
               console.error(
                 '[CreateSubspaceForm] Failed to seed cache before navigation',
                 {

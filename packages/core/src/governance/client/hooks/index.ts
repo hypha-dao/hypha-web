@@ -58,6 +58,7 @@ export * from './useChangeSpaceDelegateOrchestrator';
 export * from './useChangeSpaceDelegateMutations.web3.rsc';
 export * from './useJoinSpaceProposalHandler';
 export * from './useProposalEvents';
+export * from './proposal-action-activity';
 export * from './useMintTokensToSpaceTreasuryMutations.web3.rsc';
 export * from './useMintTokensToSpaceTreasuryOrchestrator';
 export * from './useTokenBackingVaultMutations.web3.rsc';

@@ -4,6 +4,7 @@ import React from 'react';
 import { useJwt } from '../../../people/client/hooks/useJwt';
 import type { Space } from '../../types';
 import useSWR from 'swr';
+import { spaceOrganisationKey } from '../../../common/swr-keys';
 
 type UseOrganisationSpacesBySingleSlugReturn = {
   spaces?: Space[];
@@ -17,18 +18,22 @@ export const useOrganisationSpacesBySingleSlug = (
   spaceSlug: string,
 ): UseOrganisationSpacesBySingleSlugReturn => {
   const endpoint = React.useMemo(
-    () => `/api/v1/spaces/${spaceSlug}/organisation`,
+    () => spaceOrganisationKey(spaceSlug),
     [spaceSlug],
   );
 
   const { jwt } = useJwt();
 
   const { data: spaces, isLoading } = useSWR(
-    spaceSlug && jwt ? [endpoint, jwt] : null,
-    async ([url, token]) => {
+    // Still only read once the session has a token, as before. The tree is
+    // public (the route reads no `Authorization` header), so the key does not
+    // carry the token and the request does not send it: one entry, shared
+    // with the other readers of this URL (`spaceOrganisationKey`), and not
+    // requested again when the token is renewed.
+    spaceSlug && jwt ? endpoint : null,
+    async (url: string) => {
       const res = await fetch(url, {
         headers: {
-          Authorization: `Bearer ${token}`,
           Accept: 'application/json',
         },
       });

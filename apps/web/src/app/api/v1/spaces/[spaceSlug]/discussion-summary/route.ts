@@ -3,7 +3,7 @@ import { canConvertToBigInt } from '@hypha-platform/ui-utils';
 import {
   createSpaceDiscussionSummary,
   enqueueSignalEvaluationFromMemory,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { checkSpaceAccess } from '@web/utils/check-space-access';
@@ -14,7 +14,7 @@ export async function POST(
 ) {
   const { spaceSlug } = await params;
   try {
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

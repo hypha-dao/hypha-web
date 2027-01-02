@@ -3,7 +3,7 @@
 import {
   parseQuestRichText,
   type QuestInlineToken,
-} from '../utils/quest-rich-text';
+} from '../utils/quest-rich-text-read';
 
 /**
  * Read-only markdown for quest section previews.

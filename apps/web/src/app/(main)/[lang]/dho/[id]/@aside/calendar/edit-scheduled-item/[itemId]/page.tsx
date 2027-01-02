@@ -4,7 +4,7 @@ import { ConnectedSpaceMemberAsideGuard } from '@web/components/connected-space-
 import { Locale } from '@hypha-platform/i18n';
 import {
   findScheduledItemById,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   parseScheduledItemId,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -20,7 +20,7 @@ export default async function EditScheduledItemPage({ params }: PageProps) {
   const parsedItemId = parseScheduledItemId(itemId);
   if (parsedItemId == null) notFound();
 
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
   if (!spaceFromDb) notFound();
 
   const item = await findScheduledItemById({ id: parsedItemId }, { db });

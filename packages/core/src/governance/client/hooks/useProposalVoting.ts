@@ -7,6 +7,7 @@ import { useSmartWallets } from '@privy-io/react-auth/smart-wallets';
 import { daoProposalsImplementationConfig } from '@hypha-platform/core/generated';
 import { createGovernancePublicClient } from '../../../common/web3/governance-public-client';
 import { getGovernanceChainId } from './governance-chain-id';
+import { beginProposalAction } from './proposal-action-activity';
 
 /** A mined but reverted vote is not a vote: callers must not treat it as one. */
 export function assertVoteReceiptSucceeded(receipt: { status: string }) {
@@ -31,6 +32,9 @@ export const useProposalVoting = ({
       if (proposalId == null) throw new Error('Proposal ID is required');
 
       setIsVoting(true);
+      // Start the proposal event watchers before the transaction is sent, and
+      // keep them for a bounded window after it settles.
+      const endAction = beginProposalAction(proposalId);
       try {
         // The default smart-wallet client follows whichever chain was last
         // active. A vote has to be signed on the governance chain, and
@@ -55,6 +59,7 @@ export const useProposalVoting = ({
         assertVoteReceiptSucceeded(receipt);
         return hash;
       } finally {
+        endAction();
         setIsVoting(false);
       }
     },
@@ -67,6 +72,7 @@ export const useProposalVoting = ({
     if (proposalId == null) throw new Error('Proposal ID is required');
 
     setIsCheckingExpiration(true);
+    const endAction = beginProposalAction(proposalId);
     try {
       const governancePublicClient = createGovernancePublicClient();
       const hash = await client.writeContract({
@@ -81,6 +87,7 @@ export const useProposalVoting = ({
       console.error('Error checking proposal expiration:', err);
       throw err;
     } finally {
+      endAction();
       setIsCheckingExpiration(false);
     }
   }, [address, chainId, client, proposalId]);

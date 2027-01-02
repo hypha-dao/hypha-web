@@ -1,4 +1,4 @@
-import { findSpaceBySlug } from '@hypha-platform/core/server';
+import { findSpaceShellBySlug } from '@hypha-platform/core/server';
 import {
   MembershipExitForm,
   ProposalOverlayShell,
@@ -18,7 +18,7 @@ export default async function MembershipExitPage({ params }: PageProps) {
   const { lang, id } = await params;
   const successfulUrl = getDhoPathAgreements(lang, id);
 
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
 
   if (!spaceFromDb) notFound();
 

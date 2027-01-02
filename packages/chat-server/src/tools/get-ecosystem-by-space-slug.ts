@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   checkSpaceAccessForSpace,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getAllOrganizationSpacesForNodeById,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -44,7 +44,7 @@ export function createGetEcosystemBySpaceSlugTool(authToken: string) {
       }
 
       try {
-        const host = await findSpaceBySlug({ slug: safe }, { db });
+        const host = await findSpaceShellBySlug({ slug: safe }, { db });
         if (!host) {
           return {
             found: false,

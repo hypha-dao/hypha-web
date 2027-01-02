@@ -4,7 +4,7 @@ vi.mock('server-only', () => ({}));
 const NEW_UID = vi.hoisted(() => 'quest_new-uid-sentinel');
 vi.mock('../../quest-uid', () => ({ newQuestUid: () => NEW_UID }));
 vi.mock('../../../space/server/queries', () => ({
-  findSpaceBySlug: vi.fn(async () => ({ id: 3, slug: 'sandbox' })),
+  findSpaceShellBySlug: vi.fn(async () => ({ id: 3, slug: 'sandbox' })),
 }));
 
 import { saveSpaceQuestDraft } from '../drafts';

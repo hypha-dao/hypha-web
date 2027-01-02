@@ -9,6 +9,8 @@ import {
 } from '@hypha-platform/authentication';
 import { lastVisitedSpaceSlug } from '@hypha-platform/epics/app-nav';
 import { useScreenPrefetchAllowed } from '@hypha-platform/epics/screen-prefetch';
+import { sharedGet } from '@hypha-platform/core/shared-get';
+import { spaceEnergyKey } from '@hypha-platform/core/swr-keys';
 
 const escapeRegExp = (value: string) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -113,9 +115,11 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
     if (!start || authLoading || !spaceSlug) return;
     // Work for a screen nobody asked for yet: same rules as the screens above.
     if (!prefetchAllowed || signInHeld || onThatSpace) return;
-    const path = `/api/v1/spaces/${encodeURIComponent(spaceSlug)}/energy`;
+    // The key `useSpaceEnergy` reads: one builder for both.
+    const key = spaceEnergyKey(spaceSlug);
+    const [path] = key;
     // Already there, or on its way: nothing to warm.
-    const known = cache.get(unstable_serialize([path]));
+    const known = cache.get(unstable_serialize(key));
     if (known?.data !== undefined || known?.isLoading || known?.isValidating) {
       return;
     }
@@ -124,15 +128,18 @@ export function PrefetchMainTabs({ locale }: { locale: string }) {
       try {
         const token = await getAccessTokenRef.current();
         if (cancelled) return;
-        const headers: HeadersInit = { 'Content-Type': 'application/json' };
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
         if (token) headers.Authorization = `Bearer ${token}`;
-        const response = await fetch(path, { headers });
-        if (!response.ok || cancelled) return;
-        const body: unknown = await response.json();
-        if (cancelled) return;
+        // Shared while it is on its way: if the energy screen opens now and
+        // asks for the same URL with the same token, it takes this answer
+        // instead of sending the request a second time.
+        const outcome = await sharedGet(path, headers);
+        if (outcome.kind !== 'ok' || cancelled) return;
         // Same key as useSpaceEnergy, so the dashboard can paint from this
         // response instead of waiting for a second round trip.
-        await mutate([path], body, { revalidate: false });
+        await mutate(key, outcome.data, { revalidate: false });
       } catch {
         // A failed warmup must not become the screen's error.
       }

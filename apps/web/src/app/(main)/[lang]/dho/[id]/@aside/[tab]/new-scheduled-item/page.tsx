@@ -3,7 +3,7 @@ import { ConnectedSpaceMemberAsideGuard } from '@web/components/connected-space-
 import { ProposalOverlayShell } from '@hypha-platform/epics';
 import { getDhoPathCalendar } from '../../../@tab/calendar/constants';
 import { Locale } from '@hypha-platform/i18n';
-import { findSpaceBySlug } from '@hypha-platform/core/server';
+import { findSpaceShellBySlug } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { notFound } from 'next/navigation';
 
@@ -52,7 +52,7 @@ export default async function NewScheduledItemPage({
   const { lang, id } = await params;
   const resolvedSearchParams = await searchParams;
 
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
   if (!spaceFromDb) notFound();
 
   const calendarUrl = getDhoPathCalendar(lang, id);

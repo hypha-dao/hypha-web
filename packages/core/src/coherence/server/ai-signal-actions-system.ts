@@ -1,4 +1,4 @@
-import { findSpaceBySlug } from '../../space/server';
+import { findSpaceShellBySlug } from '../../space/server';
 import type { DbConfig } from '../../server';
 import type { Origin } from '../../origin';
 import {
@@ -64,7 +64,7 @@ export async function createSystemAiSignalForSpaceBySlug(
   }: CreateSystemAiSignalInput,
   { db, origin }: DbConfig & { origin: Origin },
 ) {
-  const host = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const host = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!host) {
     return { ok: false as const, error: 'Space not found' };
   }
@@ -121,8 +121,8 @@ export async function relaySystemAiSignalToEcosystemSpace(
   { db, origin }: DbConfig & { origin: Origin },
 ) {
   const [source, target] = await Promise.all([
-    findSpaceBySlug({ slug: sourceSpaceSlug }, { db }),
-    findSpaceBySlug({ slug: targetSpaceSlug }, { db }),
+    findSpaceShellBySlug({ slug: sourceSpaceSlug }, { db }),
+    findSpaceShellBySlug({ slug: targetSpaceSlug }, { db }),
   ]);
 
   if (!source) return { ok: false as const, error: 'Source space not found' };

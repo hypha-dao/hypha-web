@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
+import { allSpacesKey } from '@hypha-platform/core/swr-keys';
 import { useParams, usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
@@ -42,8 +43,9 @@ export function MySpacesSwitcherMenu({
     error: allSpacesError,
     isLoading: isAllSpacesLoading,
   } = useSWR<Space[]>(
-    '/api/v1/spaces?parentOnly=false',
-    async (url: string) => {
+    // The key every reader of this list shares: one request for all of them.
+    allSpacesKey(),
+    async ([url]) => {
       const response = await fetch(url, {
         headers: { Accept: 'application/json' },
       });

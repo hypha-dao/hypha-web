@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   authorizeSpacePanelInteraction,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   readSignalWorkflowConfig,
   sanitizeSignalWorkflowConfig,
   updateSignalWorkflowConfig,
@@ -17,7 +17,7 @@ type Params = { spaceSlug: string };
 
 async function assertReadAccess(
   request: NextRequest,
-  space: NonNullable<Awaited<ReturnType<typeof findSpaceBySlug>>>,
+  space: NonNullable<Awaited<ReturnType<typeof findSpaceShellBySlug>>>,
 ) {
   if (space.web3SpaceId && canConvertToBigInt(space.web3SpaceId)) {
     const { hasAccess, response } = await checkSpaceAccess(
@@ -36,7 +36,7 @@ export async function GET(
 ) {
   const { spaceSlug } = await params;
   try {
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }
@@ -68,7 +68,7 @@ export async function PUT(
   }
 
   try {
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     if (!space) {
       return NextResponse.json({ error: 'Space not found' }, { status: 404 });
     }

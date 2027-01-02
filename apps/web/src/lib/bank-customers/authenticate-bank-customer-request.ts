@@ -1,6 +1,6 @@
 import {
   authorizeSpaceBankOnboarding,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   verifyPrivyAuthToken,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -12,7 +12,9 @@ export function extractBearerToken(request: NextRequest): string | null {
   return bearerMatch?.[1]?.trim() ?? null;
 }
 
-type SpaceRecord = NonNullable<Awaited<ReturnType<typeof findSpaceBySlug>>>;
+type SpaceRecord = NonNullable<
+  Awaited<ReturnType<typeof findSpaceShellBySlug>>
+>;
 
 type AuthenticateBankCustomerResult =
   | { ok: true; space: SpaceRecord }
@@ -39,7 +41,7 @@ export async function authenticateBankCustomerRequest(
     };
   }
 
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) {
     return {
       ok: false,

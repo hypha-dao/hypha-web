@@ -7,7 +7,7 @@ import { getDhoPathAgreements } from '../../../../@tab/agreements/constants';
 import { PATH_SELECT_SETTINGS_ACTION } from '@web/app/constants';
 import {
   findEnergyCommunityBySpaceId,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
 import { notFound, redirect } from 'next/navigation';
@@ -20,7 +20,7 @@ export default async function CreateEnergySharingProposalPage({
   params,
 }: PageProps) {
   const { lang, id } = await params;
-  const spaceFromDb = await findSpaceBySlug({ slug: id }, { db });
+  const spaceFromDb = await findSpaceShellBySlug({ slug: id }, { db });
   if (!spaceFromDb) notFound();
 
   const successfulUrl = getDhoPathAgreements(lang as Locale, id);

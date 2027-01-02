@@ -5,7 +5,7 @@ import {
 } from '@hypha-platform/feature-flags';
 import { Locale } from '@hypha-platform/i18n';
 import {
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   getCoherenceBySlug,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -39,7 +39,7 @@ export default async function SignalDetailPage(props: PageProps) {
   }
 
   const [space, signal, humanChatEnabled] = await Promise.all([
-    findSpaceBySlug({ slug: id }, { db }),
+    findSpaceShellBySlug({ slug: id }, { db }),
     getCoherenceBySlug({ slug: signalSlug }),
     getEnableHumanChat(),
   ]);

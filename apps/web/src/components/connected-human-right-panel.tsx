@@ -9,7 +9,6 @@ import {
 } from 'next/navigation';
 import {
   HumanChatPanelErrorBoundary,
-  HumanRightPanel,
   mainAppChatLocation,
   mainAppChatRoutes,
   useHumanChatPanel,
@@ -19,6 +18,7 @@ import {
 import { useSidebar } from '@hypha-platform/ui';
 import { useMembers } from '@web/hooks/use-members';
 import { CallQualityBoundary } from './call-quality-boundary';
+import { LazyHumanRightPanel } from './lazy-human-right-panel';
 
 function isSpaceChatDeepLink(value: string | null | undefined): boolean {
   const raw = value?.trim();
@@ -66,6 +66,14 @@ function useMainAppChatPanelInputs() {
   return { location, routes };
 }
 
+/**
+ * The gate of the chat panel: always mounted in the shell, and light. It
+ * mounts the panel body on the first open (or a chat deep link), and the body
+ * is requested only then (`LazyHumanRightPanel`). Everything that must work
+ * while the panel is closed lives outside the body: the open state and the
+ * open requests (`PanelProviders`), the deep-link opener and the layout
+ * widths (`PanelWrapLayout`), the chat button, and the call engine and dock.
+ */
 export function ConnectedHumanRightPanel() {
   const { open: sidebarOpen, openMobile } = useSidebar();
   const { open: contextOpen } = useHumanChatPanel();
@@ -94,7 +102,7 @@ export function ConnectedHumanRightPanel() {
   return (
     <CallQualityBoundary>
       <HumanChatPanelErrorBoundary>
-        <HumanRightPanel
+        <LazyHumanRightPanel
           useMembers={useMembers}
           location={location}
           routes={routes}

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   authorizeSpacePanelInteraction,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   type SpaceContextWriteError,
 } from '@hypha-platform/core/server';
 import { db } from '@hypha-platform/storage-postgres';
@@ -44,7 +44,7 @@ export async function authorizeContextRead(
   request: NextRequest,
   spaceSlug: string,
 ) {
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) {
     return {
       ok: false as const,
@@ -83,7 +83,7 @@ export async function authorizeContextWrite(
     };
   }
 
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) {
     return {
       ok: false as const,

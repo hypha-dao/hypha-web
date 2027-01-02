@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   authorizeSpacePanelInteraction,
   connectionFor,
-  findSpaceBySlug,
+  findSpaceShellBySlug,
   isProposalDraftTypeKey,
   resolvePersonFromAuthToken,
   type ProposalDraftRecord,
@@ -59,7 +59,7 @@ export async function authorizeProposalDraftOwner(
     };
   }
   const db = proposalDraftsDb();
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) {
     return {
       ok: false as const,

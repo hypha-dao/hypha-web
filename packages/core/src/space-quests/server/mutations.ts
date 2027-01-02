@@ -21,7 +21,7 @@ import {
 } from '../../governance/server/resolve-document-proposal-status';
 import type { Document } from '../../governance/types';
 import { computeSpaceMemberEntries } from '../../space/server/get-space-members-roster';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import {
   getMatrixBotAsToken,
   getMatrixHomeserverUrl,
@@ -737,7 +737,7 @@ export async function createSpaceQuest(
 ): Promise<CreateSpaceQuestResult> {
   // Checked before anything else: no origin, no write.
   const originColumns = originToColumns(origin);
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) return { ok: false, error: 'not_found' };
 
   const slug = await resolveUniqueQuestSlug(space.id, input.name, db);
@@ -1381,7 +1381,7 @@ export async function updateSpaceQuest(
     ) {
       return { ok: false, error: 'invalid_input' };
     }
-    const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+    const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
     const outcomes =
       space?.web3SpaceId != null
         ? await fetchProposalOutcomeSetsForSpace(space.web3SpaceId, {

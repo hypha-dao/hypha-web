@@ -4,7 +4,7 @@ import type {
   CreateSpaceBankVirtualAccountInput,
   CreateSpaceBankVirtualAccountResult,
 } from '../types';
-import { findSpaceBySlug } from '../../space/server/queries';
+import { findSpaceShellBySlug } from '../../space/server/queries';
 import { BankOnboardingError } from './errors';
 import { authorizeSpaceBankOnboarding } from './authorize-space-bank-onboarding';
 import { findBankCustomerBySpaceAndProvider } from './queries';
@@ -23,7 +23,7 @@ export async function createSpaceBankVirtualAccount(
 ): Promise<CreateSpaceBankVirtualAccountResult> {
   const { spaceSlug, authToken, currency, destinationCurrency } = input;
 
-  const space = await findSpaceBySlug({ slug: spaceSlug }, { db });
+  const space = await findSpaceShellBySlug({ slug: spaceSlug }, { db });
   if (!space) {
     throw new BankOnboardingError('Space not found', 404);
   }
