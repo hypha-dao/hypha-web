@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { unstable_serialize } from 'swr';
 
-import { loadProposalSeed } from '../proposal-seed';
+import { loadProposalSeed, loadProposalSeedParts } from '../proposal-seed';
 import { proposalSeedFallback } from '../proposal-seed-fallback';
 
 vi.mock('@hypha-platform/core/server', () => ({
@@ -94,6 +94,60 @@ describe('loadProposalSeed', () => {
     });
     expect(slow?.document.id).toBe(987_654_321);
     expect(slow).not.toHaveProperty('proposalCore');
+  });
+});
+
+describe('loadProposalSeedParts', () => {
+  it('answers with the document while the chain has not answered', async () => {
+    let answerChain: (value: unknown) => void = () => undefined;
+    const findDocument = vi.fn(async () => row);
+    const readProposalCore = vi.fn(
+      () =>
+        new Promise<unknown>((resolve) => {
+          answerChain = resolve;
+        }),
+    );
+    const parts = loadProposalSeedParts(SLUG, {
+      findDocument,
+      readProposalCore,
+      waitMs: 60_000,
+    });
+
+    const document = await parts.document;
+    expect(document).toEqual({
+      ...row,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+
+    let seedSettled = false;
+    void parts.seed.then(() => {
+      seedSettled = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(seedSettled).toBe(false);
+
+    answerChain(core);
+    const seed = await parts.seed;
+    expect(seed?.document).toBe(document);
+    expect(seed?.proposalCore).toBe(core);
+    // One read of each for both answers.
+    expect(findDocument).toHaveBeenCalledTimes(1);
+    expect(readProposalCore).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers null twice for a document that cannot be read', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const parts = loadProposalSeedParts(SLUG, {
+      findDocument: async () => {
+        throw new Error('database down');
+      },
+      readProposalCore: async () => core,
+      waitMs: 1000,
+    });
+    await expect(parts.document).resolves.toBeNull();
+    await expect(parts.seed).resolves.toBeNull();
+    log.mockRestore();
   });
 });
 

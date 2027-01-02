@@ -73,13 +73,14 @@ vi.mock('../../../server/actions', () => ({
 
 import { useProposalEvents } from '../useProposalEvents';
 
+/** Without `onProposalCreated` (the vote page): nothing listens for a new proposal. */
 const ALL_EVENTS = [
   'ProposalExecuted',
   'ProposalRejected',
   'ProposalExpired',
   'MemberJoined',
-  'ProposalCreated',
 ];
+const ALL_EVENTS_WITH_CREATED = [...ALL_EVENTS, 'ProposalCreated'];
 const PROPOSAL = 987_654_321;
 const DOCUMENT = 123_456_789;
 
@@ -102,7 +103,7 @@ describe('useProposalEvents', () => {
   });
   afterEach(cleanup);
 
-  it('starts the five watchers by default for a signed-in person', () => {
+  it('starts the four watchers with a handler by default for a signed-in person', () => {
     renderHook(() =>
       useProposalEvents({
         authToken: 'token',
@@ -120,7 +121,7 @@ describe('useProposalEvents', () => {
     expect(state.watchers).toEqual([]);
   });
 
-  it('starts none while disabled, all five once enabled, and stops them again', () => {
+  it('starts none while disabled, all of them once enabled, and stops them again', () => {
     const { rerender } = renderHook(
       (props: Props) => useProposalEvents(props),
       {
@@ -149,7 +150,19 @@ describe('useProposalEvents', () => {
       enabled: false,
     });
     expect(live()).toEqual([]);
-    expect(state.watchers).toHaveLength(5);
+    expect(state.watchers).toHaveLength(4);
+  });
+
+  it('watches for a new proposal only for a caller that handles one', () => {
+    const { unmount } = renderHook(() =>
+      useProposalEvents({
+        authToken: 'token',
+        onProposalCreated: async () => undefined,
+      }),
+    );
+    expect(live().map((w) => w.eventName)).toEqual(ALL_EVENTS_WITH_CREATED);
+    unmount();
+    expect(live()).toEqual([]);
   });
 
   it('keeps the same watchers when the token, ids, symbol or callbacks change', () => {
@@ -173,8 +186,8 @@ describe('useProposalEvents', () => {
       tokenSymbol: 'SYM2',
       onProposalExecuted: async () => undefined,
     });
-    expect(state.watchers).toHaveLength(5);
-    expect(live()).toHaveLength(5);
+    expect(state.watchers).toHaveLength(4);
+    expect(live()).toHaveLength(4);
   });
 
   it('stops every watcher on unmount', () => {

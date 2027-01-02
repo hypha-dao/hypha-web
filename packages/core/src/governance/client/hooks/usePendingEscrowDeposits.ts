@@ -10,6 +10,12 @@ import {
 
 /** Cap on how many escrows we iterate from 1..counter. Protects against runaway gas/RPC. */
 const MAX_ESCROWS_SCAN = 500;
+/**
+ * Room for the scan in a few requests. The client's default (1,024 bytes of
+ * call data) split 500 escrows into 18 requests, every 30 s on every space
+ * page. Same reads, same answers.
+ */
+export const ESCROW_SCAN_CALL_BYTES = 8_192;
 
 export type PendingEscrowDeposit = {
   escrowId: bigint;
@@ -112,6 +118,7 @@ export const usePendingEscrowDeposits = ({
       const escrowReads = await publicClient.multicall({
         allowFailure: true,
         blockTag: 'latest',
+        batchSize: ESCROW_SCAN_CALL_BYTES,
         contracts: ids.map((id) => ({
           address: escrowContract,
           abi: escrowImplementationAbi,

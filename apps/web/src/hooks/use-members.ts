@@ -13,6 +13,7 @@ import {
   Space,
 } from '@hypha-platform/core/client';
 import { forgetSharedGets, sharedGet } from '@hypha-platform/core/shared-get';
+import { ROSTER_PAGE_REUSE_MS } from '@hypha-platform/core/swr-keys';
 
 type MembersCollection<T> = {
   data?: T[];
@@ -86,8 +87,12 @@ export const useMembers: UseMembers = ({
       // The same roster page asked for at the same moment with the same
       // token (another roster on the page, the discussion thread's mention
       // list) is one request. A different token, or none, asks for itself.
+      // The answer is kept a short while for the discussion thread, which
+      // only needs a recent roster; this hook always asks.
       const fetchJson = async (url: string): Promise<MembersResponse> => {
-        const outcome = await sharedGet(url, headers);
+        const outcome = await sharedGet(url, headers, {
+          keepMs: ROSTER_PAGE_REUSE_MS,
+        });
         if (outcome.kind === 'threw') throw outcome.error;
         if (outcome.kind === 'http-error') {
           throw new Error(

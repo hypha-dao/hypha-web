@@ -11,6 +11,17 @@ const auth = vi.hoisted(() => ({
 vi.mock('@hypha-platform/authentication', () => ({
   useAuthentication: () => auth,
 }));
+const warmup = vi.hoisted(() => {
+  const stop = vi.fn();
+  const start = vi.fn((path: string) => {
+    void path;
+    return stop;
+  });
+  return { stop, start };
+});
+vi.mock('@web/lib/oauth-return-warmup', () => ({
+  warmReturnDestination: warmup.start,
+}));
 
 import { OAuthReturnClient } from '../oauth-return-client';
 import {
@@ -60,6 +71,8 @@ beforeEach(() => {
   auth.getAccessToken.mockClear();
   auth.getAccessToken.mockImplementation(async () => 'token');
   replace.mockClear();
+  warmup.start.mockClear();
+  warmup.stop.mockClear();
   opener = null;
   document.cookie = `${OAUTH_RETURN_SKIP_COOKIE}=; Max-Age=0; Path=/`;
   vi.stubGlobal('location', {
@@ -226,6 +239,43 @@ describe('the sign-in return page', () => {
     render(page());
     await advance(30_000);
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('starts fetching what the page it goes back to is made of, at once and only once', async () => {
+    open(`?${OAUTH}&to=${TO}`);
+    const view = render(page());
+    // Before Privy is ready, and before anything else happens.
+    expect(warmup.start).toHaveBeenCalledTimes(1);
+    expect(warmup.start).toHaveBeenCalledWith(
+      '/en/dho/garden/agreements?invite=abc',
+    );
+
+    auth.isLoading = false;
+    auth.isAuthenticated = true;
+    view.rerender(page());
+    await advance(400);
+    expect(replace).toHaveBeenCalledWith(
+      '/en/dho/garden/agreements?invite=abc',
+    );
+    expect(warmup.start).toHaveBeenCalledTimes(1);
+
+    view.unmount();
+    expect(warmup.stop).toHaveBeenCalled();
+  });
+
+  it('never fetches for another site, and not in a popup', async () => {
+    open(`?${OAUTH}&to=${encodeURIComponent('//evil.example/x')}`);
+    const first = render(page());
+    expect(warmup.start).toHaveBeenCalledTimes(1);
+    expect(warmup.start).toHaveBeenCalledWith('/');
+    first.unmount();
+    warmup.start.mockClear();
+
+    opener = { location: { origin: 'https://app.hypha.test' } };
+    open(`?${OAUTH}&to=${TO}`);
+    render(page());
+    await advance(1_000);
+    expect(warmup.start).not.toHaveBeenCalled();
   });
 
   it('shows a busy indicator and no text', () => {

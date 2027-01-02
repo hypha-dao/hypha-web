@@ -71,6 +71,16 @@ export const spaceEnergyKey = (spaceSlug: string): readonly [string] => [
  * page, a derived list). They share the page requests themselves through
  * `sharedGet`, which keeps callers with different tokens apart.
  */
+/**
+ * How long a roster page one reader fetched may be taken by a reader that
+ * only needs a recent roster (`sharedGet`'s `keepMs` / `acceptAgeMs`): the
+ * discussion thread's mention list mounts some seconds after the page's own
+ * rosters have read the same page with the same token. A roster reader never
+ * takes a kept page itself, and a roster change drops the kept pages
+ * (`forgetSharedGets`).
+ */
+export const ROSTER_PAGE_REUSE_MS = 60_000;
+
 export const spaceMembersPageUrl = (
   spaceSlug: string,
   page: number,

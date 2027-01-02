@@ -11,6 +11,7 @@ import {
   resolveOAuthReturnStep,
   safeReturnPath,
 } from '@web/lib/oauth-return-route';
+import { warmReturnDestination } from '@web/lib/oauth-return-warmup';
 
 const POLL_MS = 200;
 
@@ -29,6 +30,11 @@ function isPrivyPopup(): boolean {
  * and exchanges the code by itself; this only waits for it to finish and for
  * its window to close, then replaces the page. The app's post-login redirect
  * runs on the address it goes back to, as before.
+ *
+ * Meanwhile the browser fetches the scripts and styles of the page it goes
+ * back to (`oauth-return-warmup.ts`): this page's own scripts have all
+ * arrived by the time this runs, and what Privy still does is a few small
+ * requests, so the connection is otherwise idle until the sign-in completes.
  */
 export function OAuthReturnClient() {
   const { isAuthenticated, isLoading, isModalOpen, getAccessToken } =
@@ -44,6 +50,14 @@ export function OAuthReturnClient() {
     const initialHash = window.location.hash;
     const isPopup = isPrivyPopup();
     let oauthEndedAt: number | null = null;
+    // A popup never goes back: it reports to its opener and closes.
+    const stopWarmup = isPopup
+      ? () => undefined
+      : warmReturnDestination(
+          safeReturnPath(
+            new URLSearchParams(initialSearch).get(OAUTH_RETURN_TO_PARAM),
+          ),
+        );
 
     const check = () => {
       if (left.current) return;
@@ -95,7 +109,10 @@ export function OAuthReturnClient() {
 
     const timer = window.setInterval(check, POLL_MS);
     check();
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      stopWarmup();
+    };
     // One run for the life of the page: the state is read through `latest`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

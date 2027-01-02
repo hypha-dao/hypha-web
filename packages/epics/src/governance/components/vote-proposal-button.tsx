@@ -30,8 +30,14 @@ export const VoteProposalButton = ({
 }) => {
   const t = useTranslations('ProposalDetails.voteButton');
   const { myVote } = useMyVote(documentSlug);
+  // The on-chain state only decides "confirm decision" on a proposal still on
+  // vote. A settled card (accepted, rejected) shows the person's vote and
+  // nothing else from it, so it is not read: that was one read per card, again
+  // on every return to the tab.
+  const isSettledCard =
+    proposalStatus === 'accepted' || proposalStatus === 'rejected';
   const { proposalDetails } = useProposalDetailsWeb3Rpc({
-    proposalId: web3ProposalId,
+    proposalId: isSettledCard ? null : web3ProposalId,
   });
   const { isMember } = useSpaceMember({
     spaceId: web3SpaceId,

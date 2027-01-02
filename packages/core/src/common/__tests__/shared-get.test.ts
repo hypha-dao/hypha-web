@@ -186,4 +186,112 @@ describe('sharedGet', () => {
     pending[3]!.resolve(Response.json({}));
     await later;
   });
+
+  describe('a kept answer', () => {
+    const NOW = new Date('2026-03-01T10:00:00Z');
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('is taken by a later call that accepts it, with the same token only', async () => {
+      const first = sharedGet(URL_A, MEMBER, { keepMs: 60_000 });
+      pending[0]!.resolve(Response.json({ round: 1 }));
+      expect(await first).toMatchObject({ data: { round: 1 }, joined: false });
+
+      vi.setSystemTime(NOW.getTime() + 20_000);
+      expect(
+        await sharedGet(URL_A, MEMBER, { acceptAgeMs: 60_000 }),
+      ).toMatchObject({ kind: 'ok', data: { round: 1 }, joined: true });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // Another caller, and a visitor, ask for themselves.
+      const other = sharedGet(URL_A, OTHER, { acceptAgeMs: 60_000 });
+      const visitor = sharedGet(URL_A, undefined, { acceptAgeMs: 60_000 });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      pending[1]!.resolve(Response.json({ round: 2 }));
+      pending[2]!.resolve(Response.json({ round: 3 }));
+      expect(await other).toMatchObject({ data: { round: 2 }, joined: false });
+      expect(await visitor).toMatchObject({
+        data: { round: 3 },
+        joined: false,
+      });
+    });
+
+    it('is never taken by a call that does not accept one', async () => {
+      const first = sharedGet(URL_A, MEMBER, { keepMs: 60_000 });
+      pending[0]!.resolve(Response.json({ round: 1 }));
+      await first;
+
+      const second = sharedGet(URL_A, MEMBER, { keepMs: 60_000 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      pending[1]!.resolve(Response.json({ round: 2 }));
+      expect(await second).toMatchObject({ data: { round: 2 }, joined: false });
+    });
+
+    it('is not kept unless the call that fetched it said so', async () => {
+      const first = sharedGet(URL_A, MEMBER);
+      pending[0]!.resolve(Response.json({ round: 1 }));
+      await first;
+
+      const second = sharedGet(URL_A, MEMBER, { acceptAgeMs: 60_000 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      pending[1]!.resolve(Response.json({ round: 2 }));
+      expect(await second).toMatchObject({ data: { round: 2 }, joined: false });
+    });
+
+    it('is not taken once it is older than the caller accepts or was kept for', async () => {
+      const first = sharedGet(URL_A, MEMBER, { keepMs: 30_000 });
+      pending[0]!.resolve(Response.json({ round: 1 }));
+      await first;
+
+      vi.setSystemTime(NOW.getTime() + 10_001);
+      const tooOldForCaller = sharedGet(URL_A, MEMBER, { acceptAgeMs: 10_000 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      pending[1]!.resolve(Response.json({ round: 2 }));
+      expect(await tooOldForCaller).toMatchObject({ data: { round: 2 } });
+
+      vi.setSystemTime(NOW.getTime() + 30_000);
+      const pastKeep = sharedGet(URL_A, MEMBER, { acceptAgeMs: 600_000 });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      pending[2]!.resolve(Response.json({ round: 3 }));
+      expect(await pastKeep).toMatchObject({ data: { round: 3 } });
+    });
+
+    it('is never an error answer', async () => {
+      const first = sharedGet(URL_A, MEMBER, { keepMs: 60_000 });
+      pending[0]!.resolve(new Response('nope', { status: 403 }));
+      expect(await first).toMatchObject({ kind: 'http-error', status: 403 });
+
+      const second = sharedGet(URL_A, MEMBER, { acceptAgeMs: 60_000 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      pending[1]!.resolve(Response.json({ round: 2 }));
+      expect(await second).toMatchObject({ kind: 'ok', data: { round: 2 } });
+    });
+
+    it('is dropped when its URL is forgotten, also while it was on its way', async () => {
+      const first = sharedGet(URL_A, MEMBER, { keepMs: 60_000 });
+      pending[0]!.resolve(Response.json({ round: 1 }));
+      await first;
+      forgetSharedGets((url) => url === URL_A);
+
+      const second = sharedGet(URL_A, MEMBER, {
+        keepMs: 60_000,
+        acceptAgeMs: 60_000,
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      // The roster changes while this one is on its way.
+      forgetSharedGets((url) => url === URL_A);
+      pending[1]!.resolve(Response.json({ round: 2 }));
+      expect(await second).toMatchObject({ data: { round: 2 }, joined: false });
+
+      const third = sharedGet(URL_A, MEMBER, { acceptAgeMs: 60_000 });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      pending[2]!.resolve(Response.json({ round: 3 }));
+      expect(await third).toMatchObject({ data: { round: 3 }, joined: false });
+    });
+  });
 });

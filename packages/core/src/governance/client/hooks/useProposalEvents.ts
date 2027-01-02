@@ -227,6 +227,9 @@ export const useProposalEvents = ({
   };
 
   const hasAuthToken = Boolean(authToken);
+  // A watcher polls the RPC about once a second. Without a callback the
+  // ProposalCreated one has nothing to call (the vote page passes none).
+  const watchesProposalCreated = Boolean(onProposalCreated);
 
   useEffect(() => {
     if (!hasAuthToken || !enabled) {
@@ -363,34 +366,36 @@ export const useProposalEvents = ({
       },
     });
 
-    const unwatchProposalCreated = publicClient.watchContractEvent({
-      address: daoProposalsImplementationConfig.address[chainId],
-      abi: daoProposalsImplementationConfig.abi,
-      eventName: 'ProposalCreated',
-      onLogs: async (logs) => {
-        for (const log of logs) {
-          try {
-            const {
-              creator,
-              proposalId: web3ProposalId,
-              spaceId: web3SpaceId,
-            } = log.args;
-            if (creator && web3ProposalId && web3SpaceId) {
-              await latest.current.handleProposalCreated({
-                creator,
-                web3ProposalId,
-                web3SpaceId,
-              });
+    const unwatchProposalCreated = !watchesProposalCreated
+      ? () => undefined
+      : publicClient.watchContractEvent({
+          address: daoProposalsImplementationConfig.address[chainId],
+          abi: daoProposalsImplementationConfig.abi,
+          eventName: 'ProposalCreated',
+          onLogs: async (logs) => {
+            for (const log of logs) {
+              try {
+                const {
+                  creator,
+                  proposalId: web3ProposalId,
+                  spaceId: web3SpaceId,
+                } = log.args;
+                if (creator && web3ProposalId && web3SpaceId) {
+                  await latest.current.handleProposalCreated({
+                    creator,
+                    web3ProposalId,
+                    web3SpaceId,
+                  });
+                }
+              } catch (error) {
+                console.error('Error handling ProposalCreated event:', error);
+              }
             }
-          } catch (error) {
-            console.error('Error handling ProposalCreated event:', error);
-          }
-        }
-      },
-      onError: (error) => {
-        console.error('Error watching ProposalCreated event:', error);
-      },
-    });
+          },
+          onError: (error) => {
+            console.error('Error watching ProposalCreated event:', error);
+          },
+        });
 
     return () => {
       unwatchExecuted();
@@ -399,7 +404,7 @@ export const useProposalEvents = ({
       unwatchMemberJoined();
       unwatchProposalCreated();
     };
-  }, [hasAuthToken, enabled]);
+  }, [hasAuthToken, enabled, watchesProposalCreated]);
 
   useEffect(() => {
     if (

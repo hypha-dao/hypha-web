@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetSharedGets, sharedGet } from '@hypha-platform/core/shared-get';
 
+import { ROSTER_PAGE_REUSE_MS } from '@hypha-platform/core/swr-keys';
+
 import { loadSpaceMembers } from '../load-space-members';
 
 /**
@@ -206,6 +208,69 @@ describe('loadSpaceMembers', () => {
     roster = { total: 3 };
     expect(await loadSpaceMembers('garden', MEMBER_TOKEN)).toHaveLength(3);
     expect(pagesAsked()).toEqual([1, 1]);
+  });
+
+  describe('after a roster on the screen has read the page', () => {
+    const NOW = new Date('2026-03-01T10:00:00Z');
+    const page1 = '/api/v1/spaces/garden/members?page=1&pageSize=100';
+    const asHook = (token: string | null) =>
+      sharedGet(
+        page1,
+        {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        { keepMs: ROSTER_PAGE_REUSE_MS },
+      );
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('takes that page instead of asking again, and reads the pages nobody read', async () => {
+      roster = { total: 250 };
+      await asHook(MEMBER_TOKEN);
+      vi.setSystemTime(NOW.getTime() + ROSTER_PAGE_REUSE_MS - 1);
+
+      const members = await loadSpaceMembers('garden', MEMBER_TOKEN);
+      // Page 1 by the roster only; pages 2 and 3 by the thread.
+      expect(pagesAsked()).toEqual([1, 2, 3]);
+      expect(members).toEqual(
+        Array.from({ length: 250 }, (_, index) => person(index + 1)),
+      );
+    });
+
+    it('asks for itself once that page is too old', async () => {
+      roster = { total: 3 };
+      await asHook(MEMBER_TOKEN);
+      vi.setSystemTime(NOW.getTime() + ROSTER_PAGE_REUSE_MS + 1);
+
+      expect(await loadSpaceMembers('garden', MEMBER_TOKEN)).toHaveLength(3);
+      expect(pagesAsked()).toEqual([1, 1]);
+    });
+
+    it('never takes a page read with another token, or with none', async () => {
+      roster = { total: 3, membersOnly: true };
+      await asHook(MEMBER_TOKEN);
+
+      expect(await loadSpaceMembers('garden', 'token-of-other')).toEqual([]);
+      expect(await loadSpaceMembers('garden', null)).toEqual([]);
+      expect(pagesAsked()).toEqual([1, 1, 1]);
+    });
+
+    it('asks for itself after the roster changed', async () => {
+      roster = { total: 2 };
+      await asHook(MEMBER_TOKEN);
+      roster = { total: 3 };
+      forgetSharedGets((url) => url.startsWith('/api/v1/spaces/garden/'));
+
+      expect(await loadSpaceMembers('garden', MEMBER_TOKEN)).toHaveLength(3);
+      expect(pagesAsked()).toEqual([1, 1]);
+    });
   });
 
   it('fails when the request itself fails, as before', async () => {

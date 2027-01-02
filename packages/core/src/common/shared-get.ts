@@ -8,7 +8,10 @@
  * same answer instead of asking again.
  *
  * Nothing is kept once the request has settled: this is not a cache, and an
- * answer is never older than a request that was already on its way.
+ * answer is never older than a request that was already on its way. The one
+ * exception is asked for by both sides: a caller that passes `keepMs` lets
+ * its 2xx answer be taken, for that long, by a caller that passes
+ * `acceptAgeMs`. A caller that passes neither behaves as described above.
  *
  * Callers with different tokens (or one with and one without) never share:
  * the token is part of what identifies the request.
@@ -43,6 +46,49 @@ type Settled =
 type Entry = { url: string; promise: Promise<Settled> };
 
 const inFlight = new Map<string, Entry>();
+
+type Kept = {
+  url: string;
+  status: number;
+  data: unknown;
+  /** When the answer arrived. */
+  at: number;
+  /** Not offered to anyone after this. */
+  until: number;
+};
+
+/** The most answers kept at once; the oldest goes first. */
+export const SHARED_GET_MAX_KEPT = 50;
+
+const kept = new Map<string, Kept>();
+
+function keep(id: string, entry: Kept) {
+  // Re-inserted, so the map stays ordered from oldest to newest answer.
+  kept.delete(id);
+  for (const [key, value] of kept) {
+    if (value.until <= entry.at) kept.delete(key);
+  }
+  while (kept.size >= SHARED_GET_MAX_KEPT) {
+    const oldest = kept.keys().next();
+    if (oldest.done) break;
+    kept.delete(oldest.value);
+  }
+  kept.set(id, entry);
+}
+
+export type SharedGetOptions = {
+  /**
+   * Let this call's 2xx answer be taken for this long by later calls for the
+   * same URL and token that pass `acceptAgeMs`. Changes nothing for this call.
+   */
+  keepMs?: number;
+  /**
+   * Take a kept answer that is at most this old instead of asking. For a
+   * reader that only needs a recent answer (a list to pick names from), never
+   * for one that must see a change it has just made.
+   */
+  acceptAgeMs?: number;
+};
 
 const authorizationOf = (headers: Record<string, string> | undefined) => {
   if (!headers) return '';
@@ -82,16 +128,51 @@ async function run(
 export async function sharedGet(
   url: string,
   headers?: Record<string, string>,
+  options: SharedGetOptions = {},
 ): Promise<SharedGetOutcome> {
   const id = `${authorizationOf(headers)}\n${url}`;
+  const keepMs = options.keepMs ?? 0;
+  const keepIfOk = (settled: Settled, entry: Entry) => {
+    if (keepMs <= 0 || settled.kind !== 'ok') return;
+    // Forgotten while on its way: the URL's content changed, keep nothing.
+    if (inFlight.get(id) !== entry) return;
+    const at = Date.now();
+    keep(id, {
+      url,
+      status: settled.status,
+      data: settled.data,
+      at,
+      until: at + keepMs,
+    });
+  };
   const existing = inFlight.get(id);
   if (existing) {
-    return { ...(await existing.promise), joined: true };
+    const settled = await existing.promise;
+    keepIfOk(settled, existing);
+    return { ...settled, joined: true };
+  }
+  const acceptAgeMs = options.acceptAgeMs ?? 0;
+  if (acceptAgeMs > 0) {
+    const recent = kept.get(id);
+    if (recent) {
+      const now = Date.now();
+      if (recent.until > now && now - recent.at <= acceptAgeMs) {
+        return {
+          kind: 'ok',
+          status: recent.status,
+          data: recent.data,
+          joined: true,
+        };
+      }
+      if (recent.until <= now) kept.delete(id);
+    }
   }
   const entry: Entry = { url, promise: run(url, headers) };
   inFlight.set(id, entry);
   try {
-    return { ...(await entry.promise), joined: false };
+    const settled = await entry.promise;
+    keepIfOk(settled, entry);
+    return { ...settled, joined: false };
   } finally {
     // Only this entry: it may have been forgotten and replaced meanwhile.
     if (inFlight.get(id) === entry) inFlight.delete(id);
@@ -101,10 +182,15 @@ export async function sharedGet(
 /**
  * Later calls for the matching URLs start a new request instead of joining
  * one on its way. For a caller that has just changed what the URL returns:
- * a request sent before the change must not answer the read after it.
+ * a request sent before the change must not answer the read after it. Kept
+ * answers for those URLs are dropped too.
  */
 export function forgetSharedGets(matches: (url: string) => boolean): void {
   for (const [id, entry] of inFlight) {
     if (matches(entry.url)) inFlight.delete(id);
+  }
+  // A kept answer is from before the change as well.
+  for (const [id, entry] of kept) {
+    if (matches(entry.url)) kept.delete(id);
   }
 }
