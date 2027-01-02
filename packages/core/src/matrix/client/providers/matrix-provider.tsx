@@ -1296,7 +1296,13 @@ export const MatrixProvider: React.FC<MatrixProviderProps> = ({
         }
         await new Promise((r) => setTimeout(r, 50));
       }
-      throw new Error('Room not available in Matrix client after creation');
+      // The room exists and the caller is in it; only this client's sync is behind (the first
+      // one can be slow). Throwing would lose the id, and the next try would make another room.
+      console.warn(
+        '[MatrixProvider] Created room has not reached this client yet:',
+        roomId,
+      );
+      return { roomId };
     },
     [client, readAuthToken],
   );
